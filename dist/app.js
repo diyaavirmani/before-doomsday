@@ -1,0 +1,1333 @@
+"use strict";
+const $ = (q) => document.querySelector(q),
+  $$ = (q) => Array.from(document.querySelectorAll(q));
+const icons = {
+  clock: '<circle cx="12" cy="12" r="9.25"/><path d="M12 6.8V12l3.5 2.2"/>',
+  adjust:
+    '<path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/>',
+  menu: '<path d="M3 8h18M3 16h18"/>',
+  grid: '<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><rect x="14" y="14" width="6.5" height="6.5" rx="1"/>',
+  play: '<path fill="currentColor" stroke-width="1.2" d="M6.5 3.6q0-1.2 1-.55l13 8.35q.9.6 0 1.2l-13 8.35q-1 .65-1-.55Z"/>',
+  pause: '<path d="M8 5v14m8-14v14" stroke-width="4"/>',
+  left: '<path d="m15 6-6 6 6 6"/>',
+  right: '<path d="m9 6 6 6-6 6"/>',
+  mouse: '<rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 7v3"/>',
+  prev: '<path d="M5 5v14M19 5v14L8 12Z" fill="currentColor"/>',
+  next: '<path d="M19 5v14M5 5v14l11-7Z" fill="currentColor"/>',
+  rewind: '<path d="M4 10a8 8 0 1 1 .5 6M4 4v6h6"/>',
+  list: '<path d="M3 6h1m5 0h12M3 12h1m5 0h12M3 18h1m5 0h12"/>',
+  x: '<path d="m6 6 12 12M6 18 18 6"/>',
+  book: '<path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>',
+  voice: '<path d="M3 9h4l5-4v14l-5-4H3ZM16 9q3 3 0 6M19 6q6 6 0 12"/>',
+  check: '<path d="m4 12 5 5L20 6"/>',
+};
+const icon = (name) =>
+  '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+  icons[name] +
+  "</svg>";
+$$("[data-icon]").forEach((el) => (el.innerHTML = icon(el.dataset.icon)));
+const num = (n) => String(n).padStart(2, "0"),
+  timecode = (n) => num(Math.floor(n / 60)) + ":" + num(Math.floor(n % 60)),
+  bound = (v, min, max) => Math.max(min, Math.min(v, max));
+const asset = (n) => "media/" + n + ".webp",
+  story = $("#story"),
+  bar = $("#player"),
+  dialog = $("#modal"),
+  rail = $("#strip"),
+  seek = $("#seek"),
+  range = $("#maprange");
+const KEY = "rewind:doomsday:v1",
+  reduce = matchMedia("(prefers-reduced-motion: reduce)"),
+  mobile = matchMedia("(max-width:700px)");
+let saved = {},
+  persistent = true;
+try {
+  saved = JSON.parse(localStorage.getItem(KEY) || "{}") || {};
+} catch {
+  persistent = false;
+}
+const prefs = Object.assign(
+    { motion: true, vibrate: false, voice: false, scale: 1, speed: 1 },
+    saved.prefs,
+  ),
+  answered = saved.answered || {},
+  seen = saved.seen || {};
+let cursor = bound(Number(saved.cursor) || 0, 0, 3600),
+  playing = false,
+  current = -1,
+  isStory = false,
+  quiet = false,
+  pending = false,
+  saveId,
+  toastID,
+  freezeUntil = 0,
+  anchor = null,
+  reading = null,
+  lastTick = 0,
+  dragSeek = false,
+  scrollTask = 0,
+  viewMode = "cover";
+const chOf = (i) => Math.floor(i / 5),
+  offset = (i) => chOf(i) * 360 + 80 * (i % 5),
+  duration = (i) => (i % 5 === 4 ? 40 : 80),
+  indexAt = (t) => bound(Math.floor(t / 360) * 5 + Math.min(4, Math.floor((t % 360) / 80)), 0, 49);
+const stages = guide.flatMap((ch, n) =>
+  [...ch.scenes, { title: "Quick check" }].map((s, k) => ({ ...s, n, k })),
+);
+function save() {
+  clearTimeout(saveId);
+  if (!persistent) return;
+  const p = pages[current];
+  let loc = p && isStory ? (scrollY + inset() - p.offsetTop) / p.offsetHeight : null;
+  try {
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ cursor, answered, seen, prefs, loc, view: viewMode, rail: rail.scrollLeft }),
+    );
+  } catch {
+    persistent = false;
+  }
+}
+function later() {
+  clearTimeout(saveId);
+  saveId = setTimeout(save, 240);
+}
+function hint(text) {
+  const el = $("#toast");
+  el.textContent = text;
+  el.classList.add("show");
+  clearTimeout(toastID);
+  toastID = setTimeout(() => el.classList.remove("show"), 2700);
+}
+function tap(ms = 9) {
+  if (prefs.vibrate && navigator.vibrate) navigator.vibrate(ms);
+}
+function applyPrefs() {
+  quiet = reduce.matches || !prefs.motion;
+  document.documentElement.dataset.motion = quiet ? "off" : "on";
+  visuals.quiet(quiet);
+  document.documentElement.style.setProperty("--scale", prefs.scale);
+  $(".pace").textContent = prefs.speed + "×";
+  $(".pace").setAttribute("aria-label", "Playback speed " + prefs.speed + " times, change speed");
+}
+applyPrefs();
+reduce.addEventListener?.("change", applyPrefs);
+const jumpButton = (i, label, cls = "link") =>
+  '<button class="' + cls + '" data-jump="' + i + '">' + label + "</button>";
+const clipButton = (n) =>
+  '<button class="outline" data-clip="' + n + '">' + icon("play") + "Official trailer</button>";
+function render() {
+  rail.innerHTML = guide
+    .map(
+      (ch, n) =>
+        '<button class="card" data-jump="' +
+        n * 5 +
+        '" aria-label="Chapter ' +
+        (n + 1) +
+        ", " +
+        ch.title +
+        '"><img alt="" draggable="false" src="' +
+        asset(ch.cover) +
+        '"><span class="num">' +
+        num(n + 1) +
+        "</span><strong>" +
+        ch.title +
+        '</strong><span class="viewed"></span></button>',
+    )
+    .join("");
+  $("#pages").innerHTML = stages
+    .map(({ n, k, title, body }, i) => {
+      let ch = guide[n],
+        html =
+          '<article tabindex="-1" class="scene' +
+          (k === 4 ? " quiz" : "") +
+          '" id="scene-' +
+          i +
+          '" style="--accent:' +
+          ch.color +
+          '" aria-labelledby="title-' +
+          i +
+          '"><div class="cap">' +
+          (k === 4 ? "QUICK CHECK" : "SCENE " + num(k + 1) + " / 04") +
+          '<span class="dim">' +
+          (k === 4 ? num(n + 1) + " / 10" : ch.years) +
+          '</span></div><h3 id="title-' +
+          i +
+          '">' +
+          (k === 4 ? ch.question : title) +
+          "</h3>";
+      if (k === 4)
+        html +=
+          '<div class="choices">' +
+          ch.choices
+            .map(
+              (item, j) =>
+                '<button data-choice="' +
+                j +
+                '" data-n="' +
+                n +
+                '"><span>' +
+                ["A", "B", "C"][j] +
+                "</span>" +
+                item +
+                "</button>",
+            )
+            .join("") +
+          '</div><p class="response" role="status"></p><div class="ctas">' +
+          jumpButton(i + 1, n === 9 ? "Finish recap" : "Next chapter", "solid") +
+          clipButton(n) +
+          '</div><div class="mini"><button data-source="' +
+          n +
+          '">' +
+          icon("book") +
+          " Chapter sources</button></div>";
+      else
+        html +=
+          body
+            .split("\n\n")
+            .map((p) => "<p>" + p + "</p>")
+            .join("") +
+          '<div class="mini"><button data-speak="' +
+          i +
+          '">' +
+          icon("voice") +
+          ' Listen</button><button data-faces="' +
+          (n * 4 + k) +
+          '">' +
+          icon("grid") +
+          ' Who’s who</button><button data-panel="terms">' +
+          icon("book") +
+          " Glossary</button></div>";
+      return html + "</article>";
+    })
+    .join("");
+}
+render();
+const pages = $$(".scene"),
+  cards = $$(".card");
+function result(n) {
+  let sel = answered[n],
+    ch = guide[n];
+  if (!Number.isInteger(sel)) return;
+  let p = pages[n * 5 + 4];
+  p.querySelectorAll("[data-choice]").forEach((btn, i) => {
+    btn.classList.toggle("right", i === ch.correct);
+    btn.classList.toggle("wrong", sel === i && i !== ch.correct);
+    btn.setAttribute("aria-pressed", sel === i);
+    btn.firstChild.innerHTML =
+      i === ch.correct ? icon("check") : i === sel ? icon("x") : ["A", "B", "C"][i];
+  });
+  p.querySelector(".response").textContent =
+    (sel === ch.correct ? "Exactly. " : "The answer is " + ch.choices[ch.correct] + ". ") + ch.answer;
+}
+function progress() {
+  cards.forEach(
+    (el, i) =>
+      (el.lastElementChild.style.width =
+        20 * [0, 1, 2, 3, 4].filter((j) => seen[i * 5 + j]).length + "%"),
+  );
+  let total = Object.keys(answered).length,
+    right = guide.filter((ch, n) => answered[n] === ch.correct).length;
+  $("#score").textContent = total
+    ? right + " of " + total + " answered correctly. Revisit any of the ten questions below."
+    : "Keep the ten key takeaways handy for the ride to the cinema.";
+  $("#start span").textContent =
+    cursor > 1 && cursor < 3599 ? "Resume journey" : cursor >= 3599 ? "Replay journey" : "Start journey";
+}
+guide.forEach((_, n) => result(n));
+progress();
+function railControls() {
+  const w = cards[1].offsetLeft - cards[0].offsetLeft,
+    left = rail.scrollLeft;
+  $("#prev").disabled = left < 2;
+  $("#next").disabled = left + rail.clientWidth >= rail.scrollWidth - 2;
+  $("#railnum").textContent = num(1 + bound(Math.round(left / w), 0, 9));
+}
+let drag = null,
+  stopClick = false;
+function shiftRail(amount) {
+  let w = cards[1].offsetLeft - cards[0].offsetLeft;
+  rail.scrollBy({ left: w * amount, behavior: quiet ? "instant" : "smooth" });
+}
+rail.addEventListener(
+  "scroll",
+  () => {
+    railControls();
+    later();
+  },
+  { passive: true },
+);
+rail.addEventListener("pointerdown", (e) => {
+  stopClick = false;
+  if (e.pointerType !== "mouse" || e.button !== 0) return;
+  drag = {
+    x: e.clientX,
+    y: e.clientY,
+    sl: rail.scrollLeft,
+    t: e.timeStamp,
+    last: e.clientX,
+    v: 0,
+    id: e.pointerId,
+    owned: false,
+  };
+});
+rail.addEventListener("pointermove", (e) => {
+  if (!drag || drag.id !== e.pointerId) return;
+  let delta = drag.x - e.clientX;
+  if (!drag.owned) {
+    if (Math.abs(delta) < 7) return;
+    if (Math.abs(delta) < Math.abs(e.clientY - drag.y)) {
+      drag = null;
+      return;
+    }
+    rail.setPointerCapture(e.pointerId);
+    rail.classList.add("dragging");
+    drag.owned = stopClick = true;
+  }
+  drag.v = 0.65 * drag.v + (0.35 * (drag.last - e.clientX)) / Math.max(4, e.timeStamp - drag.t);
+  drag.t = e.timeStamp;
+  drag.last = e.clientX;
+  rail.scrollLeft = drag.sl + delta;
+});
+function release(e) {
+  if (!drag) return;
+  let d = drag;
+  drag = null;
+  if (!d.owned) return;
+  let w = cards[1].offsetLeft - cards[0].offsetLeft,
+    vel = e.type === "pointerup" && e.timeStamp - d.t < 90 ? bound(d.v, -2, 2) : 0,
+    left = rail.scrollLeft;
+  rail.classList.remove("dragging");
+  rail.scrollTo({
+    left: Math.round((left + vel * 155) / w) * w,
+    behavior: quiet ? "instant" : "smooth",
+  });
+  if (rail.hasPointerCapture(d.id)) rail.releasePointerCapture(d.id);
+  setTimeout(() => (stopClick = false), 100);
+}
+for (let type of ["pointerup", "pointercancel", "lostpointercapture"])
+  rail.addEventListener(type, release);
+rail.addEventListener(
+  "click",
+  (e) => {
+    if (stopClick && e.detail) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  },
+  true,
+);
+rail.addEventListener("keydown", (e) => {
+  if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
+    e.preventDefault();
+    cards[bound(cards.indexOf(e.target) + (e.key === "ArrowRight" ? 1 : -1), 0, 9)].focus();
+  }
+});
+railControls();
+function inset() {
+  return $("#top").offsetHeight + (mobile.matches ? $(".stage").offsetHeight : 0);
+}
+function avail() {
+  return Math.max(60, innerHeight - inset() - bar.offsetHeight);
+}
+function mapState(n, b, manual = false) {
+  let val = bound(b, 0, 3);
+  range.value = val;
+  range.style.setProperty("--pos", (val / 3) * 100 + "%");
+  let label = guide[n].stages[Math.round(val)];
+  $("#mapLabel").textContent = label;
+  range.setAttribute("aria-valuetext", label);
+  range.setAttribute("aria-label", guide[n].map + ". Explore chapter moments");
+  visuals.set(n, val, manual);
+}
+function activate(i) {
+  if (current === i) return;
+  if (current >= 0) pages[current].classList.remove("active");
+  if (reading !== i) stopVoice();
+  current = i;
+  let { n, k } = stages[i],
+    ch = guide[n],
+    s = Math.min(k, 3);
+  pages[i].classList.add("active");
+  story.style.setProperty("--accent", ch.color);
+  bar.style.setProperty("--accent", ch.color);
+  $("#chno").textContent = "Chapter " + num(n + 1) + " / 10";
+  $("#chtitle").textContent = ch.title;
+  $("#still").src = asset(ch.imgs[s]);
+  $("#still").alt = "Still for " + ch.scenes[s].title;
+  $("#nowlabel").textContent = num(n + 1) + " · " + ch.title;
+  $("#nowtitle").textContent = stages[i].title;
+  mapState(n, s);
+  let next = stages[i + 1];
+  if (next && next.k < 4) {
+    let img = new Image();
+    img.src = asset(guide[next.n].imgs[next.k]);
+  }
+  seen[i] = true;
+  progress();
+}
+function updateTime() {
+  const t = Math.floor(cursor);
+  if (!dragSeek) seek.value = t;
+  seek.style.setProperty("--pos", cursor / 36 + "%");
+  seek.setAttribute("aria-valuetext", timecode(t) + " of 60:00");
+  $("#time").textContent = timecode(t) + " / 60:00";
+}
+function setView(which) {
+  viewMode = which;
+  isStory = which === "story";
+  bar.hidden = !isStory;
+  $("#top").classList.toggle("solidbg", scrollY > 30 || isStory);
+  $("#homeNav").toggleAttribute("aria-current", !isStory);
+  $("#chapterNav").toggleAttribute("aria-current", isStory);
+  $(isStory ? "#chapterNav" : "#homeNav").setAttribute("aria-current", "page");
+}
+function sync() {
+  pending = false;
+  if (dialog.open || dragSeek) return;
+  if (playing || performance.now() < freezeUntil) {
+    $("#top").classList.toggle("solidbg", scrollY > 30 || isStory);
+    return;
+  }
+  let y = scrollY + $("#top").offsetHeight;
+  let which =
+    y + innerHeight * 0.2 < story.offsetTop
+      ? "cover"
+      : y + innerHeight * 0.24 >= $("#outro").offsetTop
+        ? "end"
+        : "story";
+  if (which !== viewMode) {
+    setView(which);
+    if (which !== "story") {
+      stopVoice();
+      progress();
+    }
+  }
+  $("#top").classList.toggle("solidbg", scrollY > 30 || isStory);
+  if (isStory) {
+    let line = scrollY + inset() + avail() * 0.42;
+    let lo = 0,
+      hi = 49;
+    while (lo < hi) {
+      let m = (lo + hi + 1) >> 1;
+      if (line >= pages[m].offsetTop) lo = m;
+      else hi = m - 1;
+    }
+    if (
+      current >= 0 &&
+      Math.abs(lo - current) === 1 &&
+      Math.abs(pages[Math.max(lo, current)].offsetTop - line) < 9
+    )
+      lo = current;
+    activate(lo);
+    let pg = pages[lo],
+      d = pg.offsetHeight;
+    cursor =
+      offset(lo) +
+      duration(lo) *
+        bound((line - pg.offsetTop - avail() * 0.42) / Math.max(d - avail() * 0.55, 1), 0, 0.999);
+    updateTime();
+  } else if (which === "end") {
+    cursor = 3600;
+    progress();
+  }
+  later();
+}
+function schedule() {
+  if (!pending) {
+    pending = true;
+    requestAnimationFrame(sync);
+  }
+}
+window.addEventListener("scroll", schedule, { passive: true });
+let restoredWidth = innerWidth;
+window.addEventListener("resize", () => {
+  railControls();
+  if (playing) {
+    restoredWidth = innerWidth;
+    return;
+  }
+  if (isStory && current >= 0 && Math.abs(restoredWidth - innerWidth) >= 2) {
+    let page = pages[current],
+      part = bound((cursor - offset(current)) / duration(current), 0, 1);
+    freezeUntil = performance.now() + 180;
+    cancelAnimationFrame(scrollTask);
+    scrollTo(0, page.offsetTop - inset() + part * Math.max(0, page.offsetHeight - avail()));
+  } else if (!dialog.open) schedule();
+  restoredWidth = innerWidth;
+});
+function animateScroll(y, immediate = false) {
+  cancelAnimationFrame(scrollTask);
+  let from = scrollY,
+    delta = y - from,
+    start = performance.now();
+  if (quiet || immediate || Math.abs(delta) > innerHeight * 1.55) {
+    freezeUntil = start + 65;
+    window.scrollTo(0, y);
+    return;
+  }
+  freezeUntil = start + 410;
+  function step(now) {
+    let f = Math.min(1, (now - start) / 360);
+    scrollTo(0, from + delta * (1 - (1 - f) ** 4));
+    if (f < 1) scrollTask = requestAnimationFrame(step);
+  }
+  scrollTask = requestAnimationFrame(step);
+}
+function pause() {
+  if (playing) {
+    freezeUntil = performance.now() + 80;
+    stopVoice();
+  }
+  playing = false;
+  document.body.classList.remove("playing");
+  $("#play").setAttribute("aria-label", "Play guided journey");
+  $("#play").innerHTML = icon("play");
+  cancelAnimationFrame(anim);
+  save();
+}
+function interrupt() {
+  if (dialog.open) return;
+  freezeUntil = 0;
+  cancelAnimationFrame(scrollTask);
+  if (playing) pause();
+}
+function go(i, auto = false, at = offset(i), instant = false) {
+  if (dialog.open) closePanel();
+  cancelAnimationFrame(scrollTask);
+  stopVoice();
+  pause();
+  if (i >= 50) {
+    finish();
+    return;
+  }
+  i = bound(i, 0, 49);
+  setView("story");
+  cursor = bound(at, offset(i), offset(i) + duration(i) - 0.001);
+  activate(i);
+  updateTime();
+  pages[i].focus({ preventScroll: true });
+  let h = pages[i].offsetHeight;
+  animateScroll(
+    pages[i].offsetTop - inset() + Math.max(0, h - avail()) * ((cursor - offset(i)) / duration(i)),
+    instant || auto,
+  );
+  later();
+  if (auto) play();
+}
+function finish() {
+  pause();
+  setView("end");
+  cursor = 3600;
+  progress();
+  $("#outro").focus({ preventScroll: true });
+  animateScroll($("#outro").offsetTop - $("#top").offsetHeight, true);
+  later();
+}
+function home() {
+  closePanel();
+  interrupt();
+  stopVoice();
+  setView("cover");
+  progress();
+  animateScroll(0, true);
+  $(".wordmark").focus({ preventScroll: true });
+  later();
+}
+let anim = 0,
+  focusP = null,
+  tock = 0,
+  moving = 0,
+  voicedStep = -1;
+function play() {
+  stopVoice();
+  cancelAnimationFrame(scrollTask);
+  cancelAnimationFrame(anim);
+  if (!isStory || cursor >= 3600) {
+    go(indexAt(cursor >= 3600 ? 0 : cursor), true, cursor >= 3600 ? 0 : cursor, true);
+    return;
+  }
+  playing = true;
+  document.body.classList.add("playing");
+  $("#play").setAttribute("aria-label", "Pause guided journey");
+  $("#play").innerHTML = icon("pause");
+  lastTick = performance.now();
+  focusP?.classList.remove("lit");
+  focusP = null;
+  voicedStep = -1;
+  tick(lastTick);
+}
+function tick(now) {
+  if (!playing) return;
+  cursor += bound((now - lastTick) / 1000, 0, 1) * prefs.speed;
+  lastTick = now;
+  if (cursor >= 3600) {
+    finish();
+    return;
+  }
+  const i = indexAt(cursor),
+    pg = pages[i],
+    elapsed = cursor - offset(i),
+    fraction = elapsed / duration(i);
+  let changed = i !== current;
+  if (changed) {
+    activate(i);
+    pg.focus({ preventScroll: true });
+  }
+  let ps = Array.from(pg.querySelectorAll("p:not(.response)"));
+  let total = ps.reduce((k, p) => k + p.textContent.length, 0) || 1,
+    chars = bound((elapsed - 3) / 75, 0, 1) * total,
+    lit = null;
+  for (let p of ps) {
+    if (chars <= p.textContent.length) {
+      lit = p;
+      break;
+    }
+    chars -= p.textContent.length;
+  }
+  if (prefs.voice && voicedStep !== i) {
+    voicedStep = i;
+    speak(i, true, elapsed);
+  }
+  if (lit !== focusP) {
+    focusP?.classList.remove("lit");
+    lit?.classList.add("lit");
+    focusP = lit;
+  }
+  if (changed || now - tock > 36 || !tock) {
+    const a = avail(),
+      top = pg.offsetTop - inset(),
+      range = Math.max(0, pg.offsetHeight - a);
+    let y = top + range * bound((fraction - 0.08) / 0.79, 0, 1);
+    if (quiet && lit) y = top + bound(lit.offsetTop - pg.offsetTop - a * 0.22, 0, range);
+    if (quiet && !lit) y = top + (fraction < 0.5 ? 0 : range);
+    if (changed || quiet) moving = y;
+    else moving = scrollY + (y - scrollY) * Math.min(1, (now - tock) * 0.009);
+    window.scrollTo(0, Math.round(moving));
+    tock = now;
+    updateTime();
+  }
+  if (Math.floor(cursor / 5) !== Math.floor((cursor - 0.04) / 5)) later();
+  anim = requestAnimationFrame(tick);
+}
+for (let type of ["touchstart", "wheel", "pointerdown"])
+  window.addEventListener(
+    type,
+    (e) => {
+      if (!e.target.closest("#player,button,a,input,dialog,select")) interrupt();
+    },
+    { passive: true },
+  );
+window.addEventListener("pagehide", save);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    pause();
+    stopVoice();
+    if (ac?.state === "running") ac.suspend();
+  } else if (soundOn) ac?.resume().catch(() => {});
+});
+let autoRestore = false;
+seek.addEventListener("pointerdown", () => {
+  autoRestore = playing;
+  pause();
+  dragSeek = true;
+});
+seek.addEventListener("input", () => {
+  if (!dragSeek) {
+    autoRestore = playing;
+    pause();
+  }
+  dragSeek = true;
+  cursor = +seek.value;
+  let i = indexAt(cursor);
+  activate(i);
+  updateTime();
+  scrollTo(
+    0,
+    pages[i].offsetTop -
+      inset() +
+      (Math.max(0, pages[i].offsetHeight - avail()) * (cursor - offset(i))) / duration(i),
+  );
+});
+function seekDone() {
+  if (!dragSeek) return;
+  dragSeek = false;
+  freezeUntil = performance.now() + 100;
+  if (cursor >= 3600) finish();
+  else if (autoRestore) play();
+  later();
+}
+for (let evt of ["change", "pointerup", "pointercancel", "blur"]) seek.addEventListener(evt, seekDone);
+range.addEventListener("input", () => {
+  if (playing) pause();
+  mapState(chOf(current), Number(range.value), true);
+});
+range.addEventListener("change", () => tap());
+range.addEventListener("keydown", (e) => {
+  if (!["ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp"].includes(e.key)) return;
+  e.preventDefault();
+  pause();
+  mapState(
+    chOf(current),
+    Math.round(+range.value) + (["ArrowRight", "ArrowUp"].includes(e.key) ? 1 : -1),
+  );
+});
+let soundOn = false,
+  ac = null,
+  volume;
+function toggleSound() {
+  try {
+    if (!ac) {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      volume = ac.createGain();
+      volume.gain.value = 0;
+      volume.connect(ac.destination);
+      [55, 82.41, 110, 130.81, 164.81, 220.6, 329.62].forEach((f, n) => {
+        const o = ac.createOscillator(),
+          g = ac.createGain(),
+          l = ac.createOscillator(),
+          depth = ac.createGain();
+        o.frequency.value = f;
+        l.frequency.value = 0.027 + n * 0.006;
+        g.gain.value = 0.08 / (n + 1);
+        depth.gain.value = g.gain.value * 0.78;
+        l.connect(depth).connect(g.gain);
+        o.connect(g).connect(volume);
+        o.start();
+        l.start();
+      });
+    }
+    soundOn = !soundOn;
+    ac.resume().catch(() => {
+      soundOn = false;
+      soundUI();
+      hint("Sound unavailable in this browser");
+    });
+    volume.gain.setTargetAtTime(soundOn ? 0.56 : 0, ac.currentTime, 0.14);
+    soundUI();
+  } catch {
+    hint("Sound unavailable in this browser");
+  }
+}
+function soundUI() {
+  $(".sound").setAttribute("aria-pressed", soundOn);
+  $("#soundText").textContent = soundOn ? "Sound on" : "Sound off";
+}
+let voiceToken = 0;
+function stopVoice() {
+  if (reading === null) return;
+  const b = $('[data-speak="' + reading + '"]');
+  if (b) b.innerHTML = icon("voice") + " Listen";
+  voiceToken++;
+  reading = null;
+  window.speechSynthesis?.cancel();
+}
+function speak(i, guided = false, elapsed = 0) {
+  if (!("speechSynthesis" in window)) {
+    hint("Narration is unavailable. Read the story below.");
+    return;
+  }
+  const was = reading;
+  stopVoice();
+  if (!guided) {
+    pause();
+    if (was === i) return;
+  }
+  const s = stages[i],
+    token = ++voiceToken;
+  reading = i;
+  const btn = $('[data-speak="' + i + '"]');
+  if (btn) btn.innerHTML = icon("pause") + " Stop listening";
+  let parts = s.body
+    ? [s.title, ...s.body.split(/(?<=[.!?])\s+/)]
+    : [s.title, guide[s.n].question, ...guide[s.n].choices];
+  if (guided && elapsed > 4) {
+    let remain = parts.join(" ").length * (elapsed / duration(i));
+    while (parts.length > 1 && remain > parts[0].length) {
+      remain -= parts.shift().length + 1;
+    }
+  }
+  function say() {
+    if (voiceToken !== token) return;
+    if (!parts.length) {
+      stopVoice();
+      return;
+    }
+    let utter = new SpeechSynthesisUtterance(parts.shift());
+    utter.lang = "en-IN";
+    const voices = speechSynthesis.getVoices().filter((v) => v.localService && /^en[-_]/.test(v.lang));
+    let voice = voices.find((v) => v.lang === "en-IN") || voices[0];
+    if (voice) {
+      utter.voice = voice;
+      utter.lang = voice.lang;
+    }
+    utter.rate = (guided ? 0.88 : 0.94) * prefs.speed;
+    utter.onend = say;
+    utter.onerror = () => {
+      if (voiceToken === token) {
+        stopVoice();
+        if (guided) {
+          prefs.voice = false;
+          applyPrefs();
+        }
+        hint("No speech voice available. The full text is here.");
+      }
+    };
+    speechSynthesis.speak(utter);
+  }
+  say();
+}
+
+const inside = $("#inside");
+const ext = (url, text, cls = "") =>
+  '<a class="' + cls + '" href="' + url + '" target="_blank" rel="noopener noreferrer">' + text + "</a>";
+const names = {
+  chapters: "Chapters",
+  people: "Characters",
+  terms: "Glossary",
+  settings: "Your experience",
+  review: "Ten things to remember",
+  sources: "Sources & artwork",
+  menu: "Explore",
+};
+let filter = "",
+  query = "",
+  lastPanel,
+  refocus;
+function closePanel() {
+  if (!dialog.open) return;
+  inside.innerHTML = "";
+  dialog.close();
+  refocus?.focus({ preventScroll: true });
+  later();
+}
+dialog.addEventListener("cancel", (e) => {
+  e.preventDefault();
+  closePanel();
+});
+dialog.addEventListener("click", (e) => {
+  if (e.target !== dialog) return;
+  const r = dialog.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+    closePanel();
+});
+function srcs(n) {
+  let ch = guide[n];
+  return (
+    '<div class="links">' +
+    [
+      ...ch.sources,
+      {
+        label: ch.clip.by + " · Official trailer",
+        url: "https://www.youtube.com/watch?v=" + ch.clip.id,
+      },
+    ]
+      .map((s) => ext(s.url, s.label))
+      .join("") +
+    "</div>"
+  );
+}
+function openPanel(type, n, back = false) {
+  if (!dialog.open) {
+    pause();
+    stopVoice();
+    refocus = document.activeElement;
+    cancelAnimationFrame(scrollTask);
+  }
+  lastPanel = type;
+  let html = "",
+    title = names[type];
+  if (type === "menu")
+    html =
+      '<button class="row" data-action="home">Overview</button>' +
+      ["chapters", "people", "terms", "settings", "sources"]
+        .map((t) => '<button class="row" data-panel="' + t + '">' + names[t] + "</button>")
+        .join("");
+  if (type === "chapters") {
+    html =
+      '<p class="copy">Pick a chapter to read, or use play for the guided version. Each chapter takes six minutes. Drag the line below the illustration to explore its turning points. Trailers are optional.</p>' +
+      guide
+        .map((ch, i) =>
+          jumpButton(
+            i * 5,
+            '<img src="' +
+              asset(ch.cover) +
+              '" alt=""><span><strong>' +
+              num(i + 1) +
+              " &nbsp; " +
+              ch.title +
+              "</strong><small>" +
+              ch.years +
+              " · " +
+              (i === chOf(current) && isStory
+                ? "Reading now"
+                : [0, 1, 2, 3, 4].every((j) => seen[i * 5 + j])
+                  ? "Visited"
+                  : "4 scenes + 1 question") +
+              "</small></span><time>" +
+              timecode(i * 360) +
+              "</time>",
+            "row",
+          ),
+        )
+        .join("") +
+      '<button class="link" data-panel="review">Review key takeaways</button>';
+  }
+  if (type === "people" || type === "terms") {
+    if (!back) {
+      filter = "All";
+      query = "";
+    }
+    html =
+      '<input class="search" type="search" aria-label="Search ' +
+      names[type] +
+      '" placeholder="' +
+      (type === "people" ? "Find a name or alias" : "Look up a word, like “variant”") +
+      '">';
+    if (type === "people")
+      html +=
+        '<div class="filters" aria-label="Groups">' +
+        ["All", ...new Set(people.map((p) => p[2]))]
+          .map(
+            (f) =>
+              '<button data-filter="' + f + '" aria-pressed="' + (f === filter) + '">' + f + "</button>",
+          )
+          .join("") +
+        "</div>";
+    html += '<div id="results" class="' + type + '"></div>';
+  }
+  if (type === "faces") {
+    faceIdx = n;
+    title = "Who’s who";
+    html =
+      '<p class="cap">' +
+      guide[Math.floor(n / 4)].scenes[n % 4].title +
+      "</p>" +
+      faces[n]
+        .map((idx) => {
+          let [name, alias, group, pic] = people[idx];
+          return (
+            '<button class="row" data-person="' +
+            idx +
+            '"><img src="' +
+            asset(pic) +
+            '" alt=""><span><strong>' +
+            name +
+            "</strong><small>" +
+            alias +
+            " · " +
+            group +
+            "</small></span></button>"
+          );
+        })
+        .join("") +
+      '<button class="link" data-panel="people">All characters</button>';
+  }
+  if (type === "person") {
+    let [name, alias, group, pic, ch, s, info] = people[n];
+    title = name;
+    html =
+      '<img class="portrait" src="' +
+      asset(pic) +
+      '" alt=""><div class="cap">' +
+      group +
+      "</div><h3>" +
+      alias +
+      '</h3><p class="copy">' +
+      info +
+      '</p><div class="ctas">' +
+      jumpButton(ch * 5 + s, "Read scene", "solid") +
+      '<button data-action="cast" class="outline">Back to characters</button></div>';
+  }
+  if (type === "settings") {
+    html =
+      '<p class="copy">Play takes you through ten chapters in one hour at normal speed. Scroll or tap the story to pause. Use Listen beneath a scene for narration on supported devices.</p>' +
+      '<label class="option"><span><strong>Text size</strong><small>Story and reference text</small></span><select data-pref="scale">' +
+      [1, 1.15, 1.3, 1.55]
+        .map(
+          (v, j) =>
+            '<option value="' +
+            v +
+            '" ' +
+            (v === prefs.scale ? "selected" : "") +
+            ">" +
+            ["Default", "Large", "Larger", "Largest"][j] +
+            "</option>",
+        )
+        .join("") +
+      "</select></label>" +
+      '<label class="option"><span><strong>Guided pace</strong><small>At 0.75× the journey takes 80 minutes</small></span><select data-pref="speed">' +
+      [0.75, 1, 1.25, 1.5]
+        .map(
+          (v) =>
+            '<option value="' +
+            v +
+            '" ' +
+            (v === prefs.speed ? "selected" : "") +
+            ">" +
+            v +
+            "×</option>",
+        )
+        .join("") +
+      "</select></label>" +
+      '<label class="option"><span><strong>Motion</strong><small>' +
+      (reduce.matches ? "Reduced by your device settings" : "Ambient particles and animated diagrams") +
+      '</small></span><input type="checkbox" data-pref="motion" ' +
+      (!quiet ? "checked " : "") +
+      (reduce.matches ? "disabled" : "") +
+      "></label>" +
+      ("speechSynthesis" in window
+        ? '<label class="option"><span><strong>Narrate the journey</strong><small>Read scenes aloud during play with your browser’s English voice. Sound controls the ambient music separately.</small></span><input type="checkbox" data-pref="voice" ' +
+          (prefs.voice ? "checked" : "") +
+          "></label>"
+        : "") +
+      (navigator.vibrate
+        ? '<label class="option"><span><strong>Haptics</strong><small>Light taps when you choose an answer or explore a chapter</small></span><input type="checkbox" data-pref="vibrate" ' +
+          (prefs.vibrate ? "checked" : "") +
+          "></label>"
+        : "") +
+      '<div class="option"><div><strong>' +
+      (persistent ? "Progress saved on this device" : "Session only") +
+      "</strong><small>" +
+      (persistent
+        ? "Reopen the guide here to pick up where you stopped."
+        : "Your browser blocked local storage.") +
+      " " +
+      $("#net").textContent +
+      '</small></div></div><div class="mini"><button data-panel="sources">Sources & artwork</button><button data-action="restart">Restart journey</button></div>';
+  }
+  if (type === "sources") {
+    html =
+      '<p class="copy">An independent fan guide. The recap covers earlier films, shows and public promotional material. The last chapter separates Marvel’s announcements from questions for the cinema.</p><h3>Reading and viewing</h3>' +
+      guide
+        .map(
+          (ch, i) =>
+            "<details><summary>" + num(i + 1) + " · " + ch.title + "</summary>" + srcs(i) + "</details>",
+        )
+        .join("") +
+      '<details><summary>Stills and key art</summary><p>Characters and film imagery belong to their respective owners. Cover artwork via HDQWalls. Illustrations include promotional images and fan art.</p><div class="links">' +
+      Object.entries(credits)
+        .map(([key, url]) => {
+          let idx = guide.findIndex((ch) => ch.imgs.includes(key)),
+            ch = guide[idx];
+          return ext(
+            url,
+            (key === "doom5"
+              ? "Cover · Doctor Doom"
+              : idx < 0
+                ? guide.find((c) => c.cover === key)?.title ||
+                  people.find((p) => p[3] === key)?.[0] ||
+                  "Supplementary still"
+                : ch.scenes[ch.imgs.indexOf(key)].title) +
+              " · " +
+              new URL(url).hostname.replace("www.", ""),
+          );
+        })
+        .join("") +
+      '</div></details><details><summary>Type and audio</summary><div class="links">' +
+      ext("media/anton-OFL.txt", "Anton · SIL Open Font License") +
+      ext("media/sans-OFL.txt", "DM Sans · SIL Open Font License") +
+      "</div><p>Original ambient sound generated on this device. Listen uses your browser’s speech service.</p></details>";
+  }
+  if (type === "source") {
+    title = guide[n].title;
+    html = srcs(n);
+  }
+  if (type === "review") {
+    html =
+      '<p class="copy">A pocket guide to the choices that matter. Includes spoilers for earlier stories.</p>' +
+      guide
+        .map(
+          (c, i) =>
+            "<details><summary>" +
+            num(i + 1) +
+            " · " +
+            c.title +
+            '</summary><p class="copy">' +
+            c.answer +
+            "</p>" +
+            jumpButton(i * 5, "Revisit chapter") +
+            "</details>",
+        )
+        .join("");
+  }
+  if (type === "clip") {
+    const v = clips[n];
+    title = v.title;
+    html =
+      (navigator.onLine
+        ? '<iframe class="video" title="Official trailer" allow="fullscreen; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/' +
+          v.id +
+          '?rel=0" allowfullscreen></iframe>'
+        : "<p>You’re offline. You can still read the full chapter.</p>") +
+      '<div class="mini">' +
+      ext("https://www.youtube.com/watch?v=" + v.id, "Watch on YouTube · " + v.by, "link") +
+      "</div>";
+  }
+  $("#panelTitle").textContent = title;
+  inside.innerHTML = html;
+  if (type === "terms" || type === "people") {
+    $(".search").value = query;
+    results();
+  }
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+  $(".dialogHead button").focus({ preventScroll: true });
+  if (type === "people" && back) {
+    let el = $('[data-person="' + n + '"]');
+    el?.focus();
+    $(".filters [aria-pressed=true]")?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }
+}
+function results() {
+  let q = query.toLowerCase().trim(),
+    cast = lastPanel === "people",
+    all = cast ? people : terms;
+  let html = all
+    .map((p, i) => {
+      if (
+        !p
+          .slice(0, cast ? 3 : 2)
+          .join(" ")
+          .toLowerCase()
+          .includes(q) ||
+        (cast && filter !== "All" && p[2] !== filter)
+      )
+        return "";
+      return cast
+        ? '<button class="person" data-person="' +
+            i +
+            '"><img alt="" loading="lazy" src="' +
+            asset(p[3]) +
+            '"><strong>' +
+            p[0] +
+            "</strong><small>" +
+            p[1] +
+            "</small></button>"
+        : "<details " +
+            (q ? "open" : "") +
+            "><summary>" +
+            p[0] +
+            '</summary><p class="copy">' +
+            p[1] +
+            "</p>" +
+            jumpButton(p[2] * 5, "Chapter " + num(p[2] + 1) + " · " + guide[p[2]].title) +
+            "</details>";
+    })
+    .join("");
+  $("#results").innerHTML =
+    html || '<p class="notice">No matches. Try another name or clear the search.</p>';
+}
+inside.addEventListener("input", (e) => {
+  if (e.target.matches(".search")) {
+    query = e.target.value;
+    results();
+  }
+});
+inside.addEventListener("change", (e) => {
+  let el = e.target;
+  if (!el.dataset.pref) return;
+  let p = pages[current],
+    ratio = isStory ? (scrollY + inset() - p.offsetTop) / p.offsetHeight : 0;
+  prefs[el.dataset.pref] = el.type === "checkbox" ? el.checked : +el.value;
+  applyPrefs();
+  if (isStory) scrollTo(0, p.offsetTop - inset() + ratio * p.offsetHeight);
+  save();
+  tap();
+});
+let personIdx = 0,
+  faceIdx = -1;
+document.addEventListener("click", (e) => {
+  let el = e.target.closest("button,a");
+  if (!el) return;
+  const d = el.dataset;
+  if (el.getAttribute("href") === "#home") {
+    e.preventDefault();
+    home();
+    return;
+  }
+  if (d.action || d.jump || d.panel || d.choice) tap();
+  if (d.panel) {
+    faceIdx = -1;
+    openPanel(d.panel);
+    return;
+  }
+  if (d.faces !== undefined) {
+    openPanel("faces", +d.faces);
+    return;
+  }
+  if (d.jump !== undefined) {
+    go(+d.jump);
+    return;
+  }
+  if (d.clip !== undefined) {
+    openPanel("clip", +d.clip);
+    return;
+  }
+  if (d.person !== undefined) {
+    personIdx = +d.person;
+    openPanel("person", personIdx);
+    return;
+  }
+  if (d.source !== undefined) {
+    openPanel("source", +d.source);
+    return;
+  }
+  if (d.filter) {
+    filter = d.filter;
+    $$("[data-filter]").forEach((item) => item.setAttribute("aria-pressed", item === el));
+    results();
+    return;
+  }
+  if (d.speak !== undefined) {
+    speak(+d.speak);
+    return;
+  }
+  if (d.choice !== undefined) {
+    pause();
+    answered[d.n] = +d.choice;
+    result(+d.n);
+    progress();
+    save();
+    let response = el.closest("article").querySelector(".response");
+    if (response.getBoundingClientRect().bottom > innerHeight - bar.offsetHeight - 8)
+      response.scrollIntoView({ behavior: quiet ? "instant" : "smooth", block: "center" });
+    return;
+  }
+  switch (d.action) {
+    case "home":
+      home();
+      break;
+    case "close":
+      closePanel();
+      break;
+    case "cast":
+      if (faceIdx >= 0) openPanel("faces", faceIdx);
+      else openPanel("people", personIdx, true);
+      break;
+    case "sound":
+      toggleSound();
+      break;
+    case "start":
+      if (cursor >= 3599) cursor = 0;
+      go(indexAt(cursor), true, cursor, true);
+      break;
+    case "read":
+      go(0);
+      break;
+    case "restart":
+      go(0, true, 0, true);
+      break;
+    case "right":
+      shiftRail(1);
+      break;
+    case "left":
+      shiftRail(-1);
+      break;
+    case "pause":
+      playing ? pause() : play();
+      break;
+    case "back":
+      go(Math.max(0, current - 1), playing);
+      break;
+    case "forward":
+      go(current + 1, playing);
+      break;
+    case "speed": {
+      let speeds = [0.75, 1, 1.25, 1.5];
+      prefs.speed = speeds[(speeds.indexOf(prefs.speed) + 1) % speeds.length];
+      applyPrefs();
+      if (playing && prefs.voice) {
+        stopVoice();
+        voicedStep = -1;
+      }
+      hint("Pace " + prefs.speed + "× · " + Math.round(60 / prefs.speed) + " min total");
+      later();
+      break;
+    }
+    case "resetMap":
+      mapState(chOf(current), Math.min(current % 5, 3));
+      break;
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && dialog.open) {
+    e.preventDefault();
+    closePanel();
+    return;
+  }
+  if (
+    dialog.open ||
+    e.altKey ||
+    e.ctrlKey ||
+    e.metaKey ||
+    e.target.closest("input,button,a,select,summary")
+  )
+    return;
+  if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End"].includes(e.key)) interrupt();
+  if (!isStory) return;
+  if (e.code === "Space") {
+    e.preventDefault();
+    if (!e.repeat) playing ? pause() : play();
+  }
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    e.preventDefault();
+    go(Math.max(0, current + (e.key === "ArrowLeft" ? -1 : 1)), playing);
+  }
+  if (e.key === "Escape") {
+    interrupt();
+    stopVoice();
+  }
+});
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+function restore() {
+  if (saved.rail) rail.scrollLeft = saved.rail;
+  const hash = location.hash.match(/^#scene-(\d+)$/);
+  if (hash && +hash[1] < 50) go(+hash[1], false, offset(+hash[1]), true);
+  else if (saved.view === "story" && cursor < 3600 && location.hash !== "#home") {
+    let t = cursor,
+      i = indexAt(t),
+      pg = pages[i];
+    setView("story");
+    activate(i);
+    updateTime();
+    freezeUntil = performance.now() + 140;
+    scrollTo(0, pg.offsetTop - inset() + pg.offsetHeight * (saved.loc || 0));
+  } else if (saved.view === "end" && location.hash !== "#home") finish();
+  else {
+    setView("cover");
+    window.scrollTo(0, 0);
+  }
+  railControls();
+}
+restore();
+document.fonts?.ready.then(() => {
+  railControls();
+  if (saved.view === "story" && isStory && !playing && saved.cursor === cursor) restore();
+});
+let cached = false;
+function reportNet() {
+  $("#net").textContent = cached
+    ? "Guide saved offline · trailers need internet"
+    : navigator.onLine
+      ? "Trailers need internet"
+      : "Offline · trailers unavailable";
+}
+reportNet();
+window.addEventListener("offline", reportNet);
+window.addEventListener("online", reportNet);
+if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) {
+  navigator.serviceWorker
+    .register("./sw.js")
+    .then(() => navigator.serviceWorker.ready)
+    .then((reg) => {
+      reg.active?.postMessage("status");
+    })
+    .catch(() => {});
+  navigator.serviceWorker.addEventListener("message", (e) => {
+    if (e.data === "available") {
+      cached = true;
+      reportNet();
+    }
+  });
+}

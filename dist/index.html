@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#080b0a" />
+    <title>Before Doomsday · Rewind</title>
+    <meta
+      name="description"
+      content="The Avengers’ story in ten interactive chapters. A spoiler-free introduction to Doomsday for anyone starting from zero."
+    />
+    <link rel="icon" href="mark.svg" />
+    <link rel="preload" href="media/anton.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="preload" href="media/sans.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="early.js"></script>
+    <script defer src="worlds.js"></script>
+    <script defer src="finale.js"></script>
+    <script defer src="clips.js"></script>
+    <script defer src="guide.js"></script>
+    <script defer src="credits.js"></script>
+    <script defer src="motion.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#scene-0">Skip to first chapter</a>
+    <header id="top">
+      <a class="wordmark" href="#home" aria-label="Rewind home"
+        ><img src="mark.svg" width="40" height="32" alt="" />REWIND</a
+      >
+      <nav aria-label="Main">
+        <a href="#home" id="homeNav" aria-current="page">Overview</a
+        ><button data-panel="chapters" id="chapterNav">Chapters</button
+        ><button data-panel="people">Characters</button><button data-panel="terms">Glossary</button>
+      </nav>
+      <div class="tools">
+        <button class="sound" data-action="sound" aria-pressed="false">
+          <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span
+          ><span id="soundText">Sound off</span></button
+        ><button
+          class="round"
+          data-panel="settings"
+          aria-label="Reading and playback settings"
+          data-icon="adjust"
+        ></button
+        ><button data-panel="menu" class="round menu" aria-label="Navigation" data-icon="menu"></button>
+      </div>
+    </header>
+    <main>
+      <section id="home" aria-label="Story overview">
+        <div class="hero">
+          <div class="backdrop">
+            <img
+              id="poster"
+              fetchpriority="high"
+              src="media/doom5.webp"
+              alt="Doctor Doom in a dark green hood and silver mask"
+            />
+            <div class="haze"></div>
+          </div>
+          <canvas id="embers" aria-hidden="true"></canvas>
+          <div class="intro">
+            <div class="kicker"><b></b> A MARVEL UNIVERSE RECAP</div>
+            <h1><span>BEFORE</span><span>DOOMSDAY</span></h1>
+            <div class="facts">
+              <span><i data-icon="clock"></i>60 min</span><em></em><span>10 chapters</span><em></em
+              ><span>Beginner friendly</span>
+            </div>
+            <p>
+              From Iron Man’s first suit to Doctor Doom. Catch up on the people and choices that changed
+              the multiverse.
+            </p>
+            <div class="ctas">
+              <button class="solid" id="start" data-action="start">
+                <i data-icon="play"></i><span>Start journey</span></button
+              ><button class="outline" data-panel="chapters">
+                <i data-icon="grid"></i>Browse chapters
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="browse">
+          <div class="railhead">
+            <h2>Chapters</h2>
+            <div class="railtools">
+              <div class="count"><span id="railnum">01</span> <span class="dim">/ 10</span></div>
+              <button
+                id="prev"
+                data-action="left"
+                class="round"
+                aria-label="Previous chapters"
+                data-icon="left"
+              ></button
+              ><button
+                id="next"
+                data-action="right"
+                class="round"
+                aria-label="Next chapters"
+                data-icon="right"
+              ></button>
+            </div>
+          </div>
+          <div id="strip" role="region" aria-label="Scroll to browse ten chapters"></div>
+        </div>
+        <div class="subline">
+          <button data-action="read" class="scrolldown">
+            <i data-icon="mouse"></i> Scroll to read at your own pace</button
+          ><span>Reveals past films and shows · No Doomsday plot spoilers</span>
+        </div>
+      </section>
+      <noscript
+        ><div class="notice">
+          This interactive recap needs JavaScript. The essentials are Avengers: Infinity War, Avengers:
+          Endgame, Loki seasons 1 and 2, Thunderbolts* and The Fantastic Four: First Steps.
+          <a href="https://www.youtube.com/watch?v=7SlptRQ_kPU">Watch the official trailer on YouTube</a
+          >.
+        </div></noscript
+      >
+      <section id="story" aria-label="The story">
+        <aside class="stage">
+          <div class="stagepic">
+            <img id="still" src="media/tony5.webp" alt="" />
+            <div class="fade"></div>
+            <div class="stagecopy">
+              <div class="kicker" id="chno"></div>
+              <h2 id="chtitle"></h2>
+            </div>
+          </div>
+          <div id="viz">
+            <canvas id="map" aria-hidden="true"></canvas>
+            <div class="readout">
+              <span id="mapLabel"></span
+              ><button
+                data-action="resetMap"
+                title="Return to current story beat"
+                aria-label="Reset diagram"
+                data-icon="rewind"
+              ></button>
+            </div>
+            <label class="slider" title="Drag to explore this chapter"
+              ><span class="sr">Explore four moments in this chapter</span
+              ><input id="maprange" type="range" min="0" max="3" step="0.01" value="0"
+            /></label>
+          </div>
+        </aside>
+        <div id="pages"></div>
+      </section>
+      <section id="outro" tabindex="-1">
+        <div class="kicker">THE END OF THE RECAP</div>
+        <h2>See you at<br />the movies.</h2>
+        <p id="score"></p>
+        <div class="ctas">
+          <button class="solid" data-panel="review">Your recap</button
+          ><button class="outline" data-action="restart">Start again</button>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <span>Rewind &nbsp;·&nbsp; An independent fan guide</span
+      ><button data-panel="sources">Sources &amp; artwork</button><span id="net"></span
+      ><a href="#home">Back to top</a>
+    </footer>
+    <div id="player" hidden role="region" aria-label="Story player">
+      <label class="progress slider"
+        ><span class="sr">Seek through the story</span
+        ><input type="range" min="0" max="3600" step="1" value="0" id="seek"
+      /></label>
+      <div class="transport">
+        <button class="round" data-action="back" data-icon="prev" aria-label="Previous scene"></button
+        ><button
+          class="solid circle"
+          id="play"
+          data-icon="play"
+          data-action="pause"
+          aria-label="Play guided journey"
+        ></button
+        ><button class="round" data-action="forward" data-icon="next" aria-label="Next scene"></button>
+      </div>
+      <button class="now" data-panel="chapters" aria-label="Show chapters">
+        <b id="nowlabel"></b><small id="nowtitle"></small>
+      </button>
+      <time id="time">00:00 / 60:00</time
+      ><button class="pace" data-action="speed" aria-label="Change playback speed">1×</button
+      ><button class="round" data-panel="chapters" aria-label="Chapter list" data-icon="list"></button>
+    </div>
+    <dialog id="modal" aria-labelledby="panelTitle">
+      <div class="dialogHead">
+        <h2 id="panelTitle"></h2>
+        <button data-action="close" class="round" data-icon="x" aria-label="Close"></button>
+      </div>
+      <div id="inside"></div>
+    </dialog>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
