@@ -108,7 +108,6 @@ function applyPrefs() {
   quiet = reduce.matches || !prefs.motion;
   document.documentElement.dataset.motion = quiet ? "off" : "on";
   if (quiet) entrance?.progress(1);
-  visuals.quiet(quiet);
   document.documentElement.style.setProperty("--scale", prefs.scale);
   $(".pace").textContent = prefs.speed + "×";
   $(".pace").setAttribute("aria-label", "Playback speed " + prefs.speed + " times, change speed");
@@ -806,7 +805,6 @@ function closePanel() {
     film.destroy();
     film = null;
     dialog.classList.remove("cinema");
-    window.visuals.quiet(quiet);
     if (soundOn && ac) volume.gain.setTargetAtTime(0.56, ac.currentTime, 0.14);
     progress();
   }
@@ -956,7 +954,7 @@ function openPanel(type, n, back = false) {
         .join("") +
       "</select></label>" +
       '<label class="option"><span><strong>Motion</strong><small>' +
-      (reduce.matches ? "Reduced by your device settings" : "Ambient particles and scene transitions") +
+      (reduce.matches ? "Reduced by your device settings" : "Twinkling stars and scene transitions") +
       '</small></span><input type="checkbox" data-pref="motion" ' +
       (!quiet ? "checked " : "") +
       (reduce.matches ? "disabled" : "") +
@@ -991,6 +989,7 @@ function openPanel(type, n, back = false) {
         )
         .join("") +
       '<details><summary>Stills and key art</summary><p>Characters and film imagery belong to their respective owners. Cover artwork via HDQWalls. Illustrations include promotional images and fan art.</p><div class="links">' +
+      ext("https://luma.com/codexlivedel", "Starry background · Luma") +
       Object.entries(credits)
         .map(([key, url]) => {
           let idx = guide.findIndex((ch) => ch.imgs.includes(key)),
@@ -1062,7 +1061,6 @@ function openPanel(type, n, back = false) {
   }
   if (!dialog.open) dialog.showModal();
   if (type === "short") {
-    window.visuals.quiet(true);
     if (soundOn && ac) volume.gain.setTargetAtTime(0, ac.currentTime, 0.045);
     film = Cinema.mount(inside, { ...n, quiet });
   }

@@ -16,6 +16,12 @@ assert.equal(window.episodes.length, guide.length);
 const page = fs.readFileSync("index.html","utf8");
 assert.equal((page.match(/type="range"/g) || []).length, 1);
 assert.match(page, /id="shortPlay" data-panel="short"/);
+const styles = fs.readFileSync("style.css", "utf8");
+const worker = fs.readFileSync("sw.js", "utf8");
+for (const [, path] of styles.matchAll(/url\((media\/[^)]+)\)/g)) {
+  assert(fs.existsSync(path), "Missing background or font " + path);
+  assert(worker.includes('"./' + path + '"'), "Missing offline asset " + path);
+}
 const artwork = new Set();
 for (const [i, c] of guide.entries()) {
   const id = String(i + 1).padStart(2,"0");

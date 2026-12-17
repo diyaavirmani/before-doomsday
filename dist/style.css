@@ -15,7 +15,7 @@
   --mute: #b3b9b6;
   --accent: #72ffb5;
   --green: #72ffb5;
-  --bg: #080b0a;
+  --bg: #03050d;
   --line: #ffffff22;
   --pad: clamp(1.25rem, 6vw, 8rem);
   --nav: 5.25rem;
@@ -33,6 +33,7 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 body {
+  isolation: isolate;
   font:
     1rem/1.5 DM,
     system-ui,
@@ -135,7 +136,7 @@ i {
     box-shadow 0.25s;
 }
 #top.solidbg {
-  background: rgba(8, 11, 10, 0.96);
+  background: #060916;
   box-shadow: 0 1px var(--line);
 }
 .wordmark {
@@ -258,65 +259,85 @@ nav [aria-current]:after {
   align-items: center;
   padding: calc(var(--nav) + 2.1vw) var(--pad) clamp(2.2rem, 3.15vw, 5rem);
 }
-.backdrop,
-.backdrop:after,
-.haze,
-#embers {
-  position: absolute;
+/* The sky is one locally cached layer. Only the small star highlights animate. */
+.sky {
+  position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  height: 100lvh;
+  overflow: hidden;
+  z-index: -1;
   pointer-events: none;
 }
+.starfield {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: max(100%, 177.778vh);
+  width: max(100%, 177.778lvh);
+  aspect-ratio: 16 / 9;
+  background: url(media/starry.webp) center / cover;
+}
+.starfield i {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: clamp(56px, 7vw, 128px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background:
+    radial-gradient(circle, white 1%, #a2caff70 4%, transparent 26%),
+    radial-gradient(ellipse 1px 46% at center, #f0f7ff, transparent),
+    radial-gradient(ellipse 48% 1px at center, #f0f7ff, transparent);
+  opacity: 0;
+  animation: glint 7s ease-in-out var(--delay) infinite;
+}
+/* Register the glints with bright points in each capture of the sky. */
+.starfield i:nth-child(1) { --x: 5.31%; --y: 32.69%; --mx: 28.2%; --my: 4.62%; --delay: -2s; }
+.starfield i:nth-child(2) { --x: 23.18%; --y: 49.01%; --mx: 55.9%; --my: 17.1%; --delay: -4.4s; }
+.starfield i:nth-child(3) { --x: 43%; --y: 70.65%; --mx: 13.4%; --my: 52.24%; --delay: -1s; }
+.starfield i:nth-child(4) { --x: 54.46%; --y: 55.03%; --mx: 50.6%; --my: 40.9%; --delay: -5s; }
+.starfield i:nth-child(5) { --x: 7%; --y: 75.33%; --mx: 58.6%; --my: 63.75%; --delay: -6.2s; }
+.starfield i:nth-child(6) { --x: 92.35%; --y: 66.91%; --mx: 17.7%; --my: 82.5%; --delay: -3.4s; }
+.starfield i:nth-child(7) { --x: 63.04%; --y: 13.43%; --mx: 8.6%; --my: 78%; --delay: -.2s; }
+@keyframes glint {
+  0%, 52%, 100% { opacity: 0; transform: scale(.4); }
+  19% { opacity: .86; transform: scale(1.1); }
+}
+body:has(dialog[open]) .starfield i { animation-play-state: paused; }
+@media (max-aspect-ratio: 4/5) {
+  .starfield {
+    width: max(100%, 50vh);
+    width: max(100%, 50lvh);
+    aspect-ratio: 1 / 2;
+    background-image: url(media/starry-portrait.webp);
+  }
+  .starfield i { left: var(--mx); top: var(--my); }
+}
 .backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
   overflow: hidden;
-  z-index: -3;
-  background: #070c0b;
-  height: 111%;
+  z-index: -1;
+  background: radial-gradient(ellipse 29% 67% at 73% 56%, #4734816b, transparent);
+  mask-image: linear-gradient(black 58%, transparent 100%);
 }
 #poster {
   position: absolute;
   left: 73%;
-  top: 43%;
-  width: max(104vw, 155svh);
-  height: auto;
-  transform: translate(-50%, -43%);
-  filter: saturate(0.92) contrast(1.09);
-  max-width: none;
+  top: -1%;
+  height: min(114%, 58vw);
+  transform: translateX(-50%);
+  mask-image: url(media/hood.svg);
+  mask-size: 100% 100%;
   user-select: none;
-}
-.backdrop:after {
-  content: "";
-  background:
-    linear-gradient(
-      0deg,
-      var(--bg) 0%,
-      rgba(8, 11, 10, 0.93) 6%,
-      transparent 33%,
-      transparent 81%,
-      rgba(5, 10, 8, 0.67)
-    ),
-    linear-gradient(
-      90deg,
-      #080c0b 0%,
-      rgba(7, 11, 10, 0.92) 19%,
-      rgba(7, 12, 10, 0.52) 39%,
-      transparent 63%,
-      transparent 86%,
-      #050b0973
-    );
-}
-.haze {
-  background:
-    radial-gradient(ellipse 33% 52% at 75% 44%, transparent 47%, #006e4842 80%, transparent 100%),
-    linear-gradient(107deg, #00342720, #35eb8b20 60%, #05683e29);
-  mix-blend-mode: screen;
-}
-#embers {
-  z-index: -1;
 }
 .intro {
   position: relative;
+}
+.intro .kicker, .facts, .intro p, .railhead, #top {
+  text-shadow: 0 1px 5px #020512d9;
 }
 .kicker,
 .cap {
@@ -380,7 +401,7 @@ h1 span + span {
 .intro p {
   font-size: clamp(1.025rem, 1.3vw, 1.3rem);
   line-height: 1.55;
-  color: #c2c8c4;
+  color: #d8dce8;
   max-width: 28em;
   margin: 0.92rem 0 1.75rem;
   text-wrap: pretty;
@@ -413,7 +434,7 @@ h1 span + span {
 }
 .outline {
   border: 1px solid #ffffff49;
-  background: #0c110f55;
+  background: #0b0d1b85;
   font-weight: 620;
   color: #f6f7f6;
 }
@@ -544,7 +565,7 @@ footer {
   display: grid;
   grid-template-columns: 49% 51%;
   border-block: 1px solid var(--line);
-  background: #0a0e0c;
+  background: #040712b3;
 }
 .stage {
   position: sticky;
@@ -810,9 +831,7 @@ dialog:has(video) .notice { padding: 1rem 1.3rem 0; }
   align-content: center;
   gap: 1.6rem;
   padding: var(--nav) var(--pad);
-  background:
-    linear-gradient(#080b0a, #060a08bb 50%, #080b0a),
-    url(media/branches0.webp) center/cover;
+  background: radial-gradient(ellipse closest-side, #03050da6, transparent);
 }
 #outro h2 {
   font-size: clamp(4rem, 8vw, 9rem);
@@ -845,7 +864,7 @@ footer a {
   display: flex;
   align-items: center;
   gap: 1.4rem;
-  background: #0d1210f7;
+  background: #090d19fa;
   box-shadow: 0 -8px 40px #0003;
 }
 #player .progress {
@@ -906,7 +925,7 @@ html:has(dialog[open]) {
   overflow: hidden;
 }
 dialog {
-  background: #101512;
+  background: #0c101e;
   color: var(--ink);
   border: 1px solid #ffffff28;
   padding: 0;
@@ -921,7 +940,7 @@ dialog[open] {
   animation: enter 0.22s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 dialog::backdrop {
-  background: #030604bf;
+  background: #020411a3;
   backdrop-filter: blur(8px);
 }
 @keyframes enter {
@@ -938,7 +957,7 @@ dialog::backdrop {
   border-bottom: 1px solid var(--line);
   position: sticky;
   top: 0;
-  background: #101512f8;
+  background: #0c101ef8;
   z-index: 2;
 }
 .dialogHead h2 {
@@ -1171,10 +1190,6 @@ details[open] summary,
     --pad: 4vw;
     --nav: 4.8rem;
   }
-  #poster {
-    width: max(118vw, 132svh);
-    left: 75%;
-  }
   nav {
     gap: 1.5rem;
   }
@@ -1217,11 +1232,6 @@ details[open] summary,
   }
   .hero {
     min-height: 39rem;
-  }
-  #poster {
-    width: 140vw;
-    left: 78%;
-    top: 40%;
   }
   .intro p {
     max-width: 22rem;
@@ -1287,29 +1297,14 @@ details[open] summary,
     padding-bottom: 2.25rem;
   }
   .backdrop {
-    height: 101%;
+    height: clamp(20rem, 83vw, 29rem);
+    mask-image: linear-gradient(black 61%, transparent);
+    background: radial-gradient(ellipse 54% 67% at 66% 46%, #47348161, transparent);
   }
   #poster {
-    width: max(176vw, 46rem);
-    top: 0;
-    left: 66%;
-    transform: translate(-50%, -3%);
-  }
-  .backdrop:after {
-    background:
-      linear-gradient(
-        0deg,
-        var(--bg) 0%,
-        var(--bg) 34%,
-        #080b0adb 45%,
-        transparent 69%,
-        #04090661 92%,
-        #060b09b0
-      ),
-      linear-gradient(70deg, #080b0a 16%, transparent 63%);
-  }
-  .haze {
-    background: radial-gradient(ellipse at 60% 30%, transparent 12%, #007c5438 33%, transparent 67%);
+    height: 100%;
+    top: 2.65rem;
+    left: 64%;
   }
   h1 {
     font-size: clamp(4.9rem, 17.4vw, 7.3rem);
@@ -1558,9 +1553,6 @@ details[open] summary,
   .scene {
     padding-block: 2rem;
   }
-  #poster {
-    width: 128vw;
-  }
 }
 @media (max-height: 550px) and (max-width: 700px) and (orientation: landscape) {
   .stagecopy { right: 55%; }
@@ -1621,37 +1613,25 @@ details[open] summary,
 }
 @media (min-width: 701px) and (max-width: 1100px) {
   #poster {
-    width: max(150vw, 85rem);
-    left: 78%;
+    left: 77%;
+    height: min(109%, 75vw);
+    top: 6%;
   }
-  .backdrop:after {
-    background:
-      linear-gradient(0deg, var(--bg), #080b0ab0 15%, transparent 40%, #050b0962),
-      linear-gradient(90deg, #080c0b 0%, #070908cc 31%, transparent 75%);
-  }
-}
-@media (max-width: 700px) {
-  .backdrop:after {
-    background:
-      linear-gradient(
-        0deg,
-        var(--bg) 0%,
-        var(--bg) 31%,
-        #080b0adb 47%,
-        transparent 69%,
-        #04090624 80%,
-        #060b09ed
-      ),
-      linear-gradient(70deg, #080b0a 16%, transparent 63%);
+  .backdrop {
+    mask-image: linear-gradient(black 58%, transparent), linear-gradient(90deg, transparent 39%, black 56%);
+    mask-composite: intersect;
   }
 }
-
 @media (max-width: 360px) {
   h1 {
     font-size: 18.6vw;
   }
   .intro .ctas {
     grid-template-columns: 0.87fr 1.13fr;
+  }
+  .intro .ctas button {
+    font-size: .85rem;
+    gap: .3rem;
   }
   .intro p {
     max-width: 100%;
@@ -1661,9 +1641,6 @@ details[open] summary,
   .hero {
     padding-bottom: 1.25rem;
     min-height: 31.8rem;
-  }
-  #poster {
-    width: 99vw;
   }
   .railhead {
     margin-bottom: 0.35rem;
@@ -1682,9 +1659,6 @@ details[open] summary,
   .stagepic img {
     object-position: 50% 40%;
   }
-}
-#top.solidbg {
-  background: #090c0b;
 }
 #inside .person {
   overflow-wrap: anywhere;

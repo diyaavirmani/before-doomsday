@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" preserveAspectRatio="none">
+  <!-- Alpha mask in the original 16:9 poster coordinates. -->
+  <defs>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+    <filter id="edge"><feGaussianBlur stdDeviation="1.4"/></filter>
+  </defs>
+  <ellipse cx="483" cy="331" rx="222" ry="250" fill="white" opacity=".58" filter="url(#soft)"/>
+  <path filter="url(#edge)" fill="white" d="M141 540L184 451 222 385 248 330 239 326Q263 283 328 255L338 210 361 157 380 105Q395 62 422 53L446 39 469 32 505 42Q536 48 552 95L578 174 590 221 613 265Q673 286 715 332L734 380 784 464 813 540Z"/>
+</svg>
