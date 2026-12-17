@@ -1,0 +1,181 @@
+{
+  "duration": 139.556,
+  "scenes": [
+    {
+      "film": "The Falcon and the Winter Soldier and Brave New World · the shield",
+      "title": "Who gets the shield?",
+      "reason": "Sam leads without a serum. He needs allies who trust his judgment.",
+      "at": 0.0,
+      "beats": [
+        [
+          0.0,
+          "70",
+          "Delivery for Sam",
+          "Steve chose Sam Wilson, a veteran who flies with mechanical wings. Sam's first stop with the shield? A museum."
+        ],
+        [
+          6.768,
+          "stamp",
+          "Position filled",
+          "The government hands it to another soldier, John Walker. He kills a man in public with it."
+        ],
+        [
+          11.536,
+          "loss",
+          "A hidden history",
+          "Sam meets Isaiah Bradley, a Black super soldier America experimented on and imprisoned. Carrying that symbol suddenly feels even heavier."
+        ],
+        [
+          18.834,
+          "71",
+          "On his terms",
+          "Sam takes up the shield anyway. He keeps his wings and turns down the strength serum."
+        ],
+        [
+          23.218,
+          "hit",
+          "Red alert",
+          "In Brave New World, President Ross transforms into a rampaging red Hulk. Sam can't overpower him."
+        ],
+        [
+          29.46,
+          "turn",
+          "Talk him home",
+          "He reminds Ross of his daughter and the cherry blossoms they loved. Ross calms down. Sam has a new Falcon, Joaquin Torres."
+        ]
+      ]
+    },
+    {
+      "film": "Shang-Chi and the Legend of the Ten Rings · the gate and the signal",
+      "title": "The valet and the rings",
+      "reason": "Shang-Chi inherits powerful objects that send a signal even the Avengers can’t identify.",
+      "at": 35.992,
+      "beats": [
+        [
+          35.992,
+          "run",
+          "Just a valet",
+          "In San Francisco, a valet named Shaun gets jumped on a bus. His best friend discovers he's a trained fighter."
+        ],
+        [
+          42.365,
+          "72",
+          "Family business",
+          "His real name is Shang-Chi. His father Wenwu has wielded ten rings for centuries. They've kept him alive."
+        ],
+        [
+          48.143,
+          "door",
+          "A voice outside",
+          "Wenwu thinks his dead wife is calling from behind a sealed gate. He'll do anything to open it."
+        ],
+        [
+          52.597,
+          "trap",
+          "Wrong voice",
+          "The voice belongs to a creature that eats souls. Wenwu opens the gate and realizes what's happened."
+        ],
+        [
+          58.119,
+          "gift",
+          "A father's gift",
+          "He saves his son, passing him the rings as he dies. Shang-Chi uses them to defeat the creature."
+        ],
+        [
+          63.176,
+          "ring",
+          "Who's calling?",
+          "Wong, Bruce and Carol examine the rings. They're sending a signal. Who's listening? That scene doesn't tell us."
+        ]
+      ]
+    },
+    {
+      "film": "Black Panther: Wakanda Forever · Shuri’s lab",
+      "title": "A sister in the lab",
+      "reason": "Shuri has to rebuild the power Wakanda lost while grieving her brother.",
+      "at": 68.895,
+      "beats": [
+        [
+          68.895,
+          "loss",
+          "Too late",
+          "In Wakanda, Princess Shuri races to recreate the plant that gives the Black Panther strength. Her brother is dying."
+        ],
+        [
+          75.13,
+          "home",
+          "An empty suit",
+          "She runs out of time. King T'Challa dies. His mother Ramonda rules a country rich in a rare metal called vibranium."
+        ],
+        [
+          81.905,
+          "machine",
+          "A metal detector",
+          "A student named Riri Williams builds a machine that finds more vibranium. Great engineering. Awful news for a hidden kingdom."
+        ],
+        [
+          88.867,
+          "73",
+          "Below the waves",
+          "Its ruler, Namor, wants Riri dead to keep his underwater people safe. Wakanda protects her instead."
+        ],
+        [
+          94.621,
+          "22",
+          "The flood",
+          "Namor attacks. Ramonda drowns saving Riri. Shuri has now lost her mother too."
+        ],
+        [
+          99.516,
+          "lift",
+          "A clue in a bracelet",
+          "A plant woven into a bracelet from Namor gives Shuri the clue she needs. She recreates the herb and becomes Black Panther."
+        ]
+      ]
+    },
+    {
+      "film": "Black Panther: Wakanda Forever · the beach",
+      "title": "A kingdom under the water",
+      "reason": "Wakanda and Talokan share an uneasy alliance. Duty to their people can still pull them apart.",
+      "at": 106.397,
+      "beats": [
+        [
+          106.397,
+          "protect",
+          "Two hidden nations",
+          "Namor's people fled colonizers. Vibranium helped them survive underwater in Talokan. Discovery could bring the danger back."
+        ],
+        [
+          113.455,
+          "choice",
+          "Join or fight",
+          "He wants Wakanda beside him against the surface world. Shuri wants the man who killed her mother."
+        ],
+        [
+          118.153,
+          "trap",
+          "Dry land",
+          "Shuri figures out how to weaken him. Get a man who draws strength from water into a very hot desert."
+        ],
+        [
+          123.512,
+          "fight",
+          "The last blow",
+          "After a brutal fight she has him at her mercy. Killing him would leave two armies still fighting."
+        ],
+        [
+          128.117,
+          "74",
+          "An offer",
+          "She offers peace and protection for Talokan's secret. Namor yields. Both sides get to bring survivors home."
+        ],
+        [
+          134.115,
+          "look",
+          "An uneasy peace",
+          "Now put another world in danger. How much would either ruler risk for people beyond their own borders?"
+        ]
+      ]
+    }
+  ]
+}

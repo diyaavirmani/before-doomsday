@@ -1,0 +1,77 @@
+// Usage: SITE=http://127.0.0.1:8000 node shorts/playback.cjs
+const {chromium}=require("playwright");
+const assert=require("node:assert/strict");
+const site=process.env.SITE;
+if(!site)throw Error("Set SITE to the origin serving dist/");
+(async()=>{
+  const browser=await chromium.launch({channel:"chrome",headless:true});
+  try{
+    const page=await browser.newPage({viewport:{width:1366,height:768}});
+    const errors=[];
+    page.on("pageerror",e=>{errors.push(e.message);console.error(e.message)});
+    await page.addInitScript(()=>{
+      window.Audio=new Proxy(Audio,{construct(T,args){return window.track=new T(...args)}});
+    });
+    page.setDefaultTimeout(10000);
+    await page.goto(site);
+    await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+    await page.click("#start");
+    await page.waitForFunction(()=>window.track?.currentTime>.35);
+    let count=0;
+    for(let n=0;n<10;n++){
+      await page.waitForFunction(n=>track.src.endsWith("episode-"+String(n+1).padStart(2,"0")+".m4a")&&track.readyState>=2&&track.currentTime>.08,n);
+      assert(await page.evaluate(n=>Math.abs(track.duration-episodes[n].duration)<.15,n));
+      assert.equal(await page.locator('input[type="range"]:visible').count(),1);
+      assert.deepEqual(await page.locator(".filmNotes summary").allTextContents(),["Why these scenes & sources"]);
+      assert.equal(await page.locator(".filmNotes details[open]").count(),0);
+      assert.equal(await page.locator(".filmNotes h4").count(),4);
+      assert.equal(await page.locator("[data-film^=jump]").count(),4);
+      assert(await page.evaluate(n=>document.querySelector(".filmNotes h4").textContent===episodes[n].scenes[0].film,n));
+      for(let j=0;j<4;j++){
+        await page.locator(".scenesFilm button").nth(j).click();
+        await page.waitForFunction(([n,j])=>!track.seeking&&!track.paused&&Math.abs(track.currentTime-episodes[n].scenes[j].at)<1.6,[n,j]);
+        assert(await page.evaluate(([n,j])=>document.querySelector(".subtitles").textContent===episodes[n].scenes[j].beats[0][3],[n,j]));
+        count++;
+      }
+      await page.click(".filmRow [data-film=toggle]");
+      if(!n){
+        await page.click("[data-film=rate]");assert.equal(await page.evaluate(()=>track.playbackRate),1.25);
+        await page.click("[data-film=cc]");assert.equal(await page.locator(".subtitles:visible").count(),0);
+        await page.click("[data-film=cc]");await page.click("[data-film=sound]");assert(await page.evaluate(()=>track.muted));
+        await page.click("[data-film=sound]");
+        const time=await page.evaluate(()=>track.currentTime);
+        await page.keyboard.press("Escape");
+        assert(await page.evaluate(()=>track.paused));
+        await page.click("#start");
+        await page.waitForFunction(t=>Math.abs(track.currentTime-t)<1&&track.readyState>1&&track.currentTime>t,time);
+      }
+      await page.click(".filmNotes summary");
+      assert(await page.locator(".filmNotes .links a").first().isVisible());
+      if(n<9)await page.click(".filmMeta [data-film=next]");
+    }
+    console.log(count+" scene starts matched the audio and captions");
+    await page.keyboard.press("Escape");
+    for(const selector of ["people","terms","chapters"]){
+      await page.click("#top nav [data-panel="+selector+"]");
+      assert(await page.locator("#inside").innerText());
+      await page.keyboard.press("Escape");
+    }
+    await page.click(".card");
+    await page.click("#shortPlay");
+    await page.waitForFunction(()=>!track.paused&&track.currentTime>.12);
+    assert.equal(await page.locator('input[type="range"]:visible').count(),1);
+    await page.keyboard.press("Escape");
+    const report=await page.evaluate(async()=>{
+      const res=await fetch("media/episode-01.m4a",{headers:{Range:"bytes=53-83"}});
+      return [res.status,(await res.arrayBuffer()).byteLength,res.headers.get("content-type")];
+    });
+    assert.deepEqual(report,[206,31,"audio/mp4"]);
+    await page.waitForFunction(async()=>!!await caches.match("media/episode-01.m4a"));
+    await page.context().setOffline(true);
+    await page.reload();
+    await page.click("#shortPlay");
+    await page.waitForFunction(()=>track.readyState>=2&&track.currentTime>.3);
+    assert.equal(errors.length,0);
+    console.log("Resume, menus, transport, single timeline, byte ranges and offline chapter replay passed.");
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

@@ -72,7 +72,7 @@ window.guide = [
   [
     "Worlds collide",
     "strange1",
-    "2021 – 2023",
+    "2000 – 2024",
     "peter0 strange1 mag3 xmen1",
     "#ff937e",
     "Two universes",
@@ -129,12 +129,12 @@ window.guide = [
     "Enter Doom",
     "doom35",
     "2026",
-    "doom5 loki2 fantastic7 branches0",
+    "doom5 wanda20 fantastic7 branches0",
     "#6bffab",
     "Three worlds",
     [
       "One unfamiliar face",
-      "Two paths for a familiar friend",
+      "A string of disappearances",
       "Three worlds come into focus",
       "Whose home would you save?",
     ],
@@ -490,7 +490,7 @@ window.faces = [
   [19, 22, 20],
   [23, 22, 19],
   [23, 0],
-  [3, 2, 1, 27],
+  [3, 6, 9, 23, 24],
   [12, 16, 10, 11, 18],
   [19, 12, 0, 3],
 ];

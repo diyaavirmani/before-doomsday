@@ -19,7 +19,13 @@
     <script defer src="clips.js"></script>
     <script defer src="guide.js"></script>
     <script defer src="credits.js"></script>
+    <script defer src="vendor/gsap.min.js"></script>
+    <script defer src="episodes.js"></script>
     <script defer src="motion.js"></script>
+    <link rel="stylesheet" href="cinema/player.css" />
+    <script defer src="cinema/stage.js"></script>
+    <script defer src="cinema/player.js"></script>
+    <script defer src="cinema/watchlist.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body>
@@ -63,16 +69,15 @@
             <div class="kicker"><b></b> A MARVEL UNIVERSE RECAP</div>
             <h1><span>BEFORE</span><span>DOOMSDAY</span></h1>
             <div class="facts">
-              <span><i data-icon="clock"></i>60 min</span><em></em><span>10 chapters</span><em></em
-              ><span>Beginner friendly</span>
+              <span><i data-icon="clock"></i>23 min</span><em></em><span>10 chapters</span><em></em
+              ><span>40 scenes</span>
             </div>
             <p>
-              From Iron Man’s first suit to Doctor Doom. Catch up on the people and choices that changed
-              the multiverse.
+              Never seen an Avengers movie? Watch the story unfold, from Tony’s first suit to the arrival of Doctor Doom.
             </p>
             <div class="ctas">
-              <button class="solid" id="start" data-action="start">
-                <i data-icon="play"></i><span>Start journey</span></button
+              <button class="solid" id="start" data-watch="resume">
+                <i data-icon="play"></i><span>Watch recap</span></button
               ><button class="outline" data-panel="chapters">
                 <i data-icon="grid"></i>Browse chapters
               </button>
@@ -119,28 +124,15 @@
       <section id="story" aria-label="The story">
         <aside class="stage">
           <div class="stagepic">
-            <img id="still" src="media/tony5.webp" alt="" />
+            <img id="still" decoding="async" alt="" />
             <div class="fade"></div>
             <div class="stagecopy">
               <div class="kicker" id="chno"></div>
               <h2 id="chtitle"></h2>
             </div>
-          </div>
-          <div id="viz">
-            <canvas id="map" aria-hidden="true"></canvas>
-            <div class="readout">
-              <span id="mapLabel"></span
-              ><button
-                data-action="resetMap"
-                title="Return to current story beat"
-                aria-label="Reset diagram"
-                data-icon="rewind"
-              ></button>
-            </div>
-            <label class="slider" title="Drag to explore this chapter"
-              ><span class="sr">Explore four moments in this chapter</span
-              ><input id="maprange" type="range" min="0" max="3" step="0.01" value="0"
-            /></label>
+            <button id="shortPlay" data-panel="short" aria-haspopup="dialog" aria-label="Play animated chapter">
+              <span class="playDisc" data-icon="play"></span>
+            </button>
           </div>
         </aside>
         <div id="pages"></div>
@@ -172,7 +164,7 @@
           id="play"
           data-icon="play"
           data-action="pause"
-          aria-label="Play guided journey"
+          aria-label="Play guided reading"
         ></button
         ><button class="round" data-action="forward" data-icon="next" aria-label="Next scene"></button>
       </div>

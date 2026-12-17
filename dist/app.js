@@ -29,13 +29,14 @@ $$("[data-icon]").forEach((el) => (el.innerHTML = icon(el.dataset.icon)));
 const num = (n) => String(n).padStart(2, "0"),
   timecode = (n) => num(Math.floor(n / 60)) + ":" + num(Math.floor(n % 60)),
   bound = (v, min, max) => Math.max(min, Math.min(v, max));
-const asset = (n) => "media/" + n + ".webp",
+const thumbnail = (n) => "media/covers/" + n + ".webp",
+  asset = (n) => "media/" + n + ".webp",
   story = $("#story"),
   bar = $("#player"),
   dialog = $("#modal"),
   rail = $("#strip"),
   seek = $("#seek"),
-  range = $("#maprange");
+  shortPlay = $("#shortPlay");
 const KEY = "rewind:doomsday:v1",
   reduce = matchMedia("(prefers-reduced-motion: reduce)"),
   mobile = matchMedia("(max-width:700px)");
@@ -102,9 +103,11 @@ function hint(text) {
 function tap(ms = 9) {
   if (prefs.vibrate && navigator.vibrate) navigator.vibrate(ms);
 }
+let entrance;
 function applyPrefs() {
   quiet = reduce.matches || !prefs.motion;
   document.documentElement.dataset.motion = quiet ? "off" : "on";
+  if (quiet) entrance?.progress(1);
   visuals.quiet(quiet);
   document.documentElement.style.setProperty("--scale", prefs.scale);
   $(".pace").textContent = prefs.speed + "×";
@@ -126,8 +129,8 @@ function render() {
         (n + 1) +
         ", " +
         ch.title +
-        '"><img alt="" draggable="false" src="' +
-        asset(ch.cover) +
+        '"><img alt="" draggable="false" decoding="async" fetchpriority="low" src="' +
+        thumbnail(ch.cover) +
         '"><span class="num">' +
         num(n + 1) +
         "</span><strong>" +
@@ -187,7 +190,8 @@ function render() {
             .split("\n\n")
             .map((p) => "<p>" + p + "</p>")
             .join("") +
-          '<div class="mini"><button data-speak="' +
+          '<div class="mini"><button data-watch="' + n + '" data-cut="' + k + '">' + icon("play") +
+          ' Watch scene</button><button data-speak="' +
           i +
           '">' +
           icon("voice") +
@@ -205,6 +209,24 @@ function render() {
 render();
 const pages = $$(".scene"),
   cards = $$(".card");
+const paragraphs = pages.map(page => {
+  let total = 0;
+  const parts = Array.from(page.querySelectorAll("p:not(.response)"), el => {
+    total += el.textContent.length;
+    return { el, end: total };
+  });
+  return { parts, total };
+});
+// The first image isn't visible on entry. Fetch it just before the reader
+// scrolls into view. Deep links set their own still during restore().
+if ("IntersectionObserver" in window) {
+  const firstImage = new IntersectionObserver(entries => {
+    if (!entries[0].isIntersecting) return;
+    if (!$("#still").hasAttribute("src")) $("#still").src = asset(guide[0].imgs[0]);
+    firstImage.disconnect();
+  }, { rootMargin: "320px" });
+  firstImage.observe(story);
+} else $("#still").src = asset(guide[0].imgs[0]);
 function result(n) {
   let sel = answered[n],
     ch = guide[n];
@@ -231,8 +253,7 @@ function progress() {
   $("#score").textContent = total
     ? right + " of " + total + " answered correctly. Revisit any of the ten questions below."
     : "Keep the ten key takeaways handy for the ride to the cinema.";
-  $("#start span").textContent =
-    cursor > 1 && cursor < 3599 ? "Resume journey" : cursor >= 3599 ? "Replay journey" : "Start journey";
+  $("#start span").textContent = Cinema.read() ? "Resume recap" : "Watch recap";
 }
 guide.forEach((_, n) => result(n));
 progress();
@@ -241,7 +262,8 @@ function railControls() {
     left = rail.scrollLeft;
   $("#prev").disabled = left < 2;
   $("#next").disabled = left + rail.clientWidth >= rail.scrollWidth - 2;
-  $("#railnum").textContent = num(1 + bound(Math.round(left / w), 0, 9));
+  const number = num(1 + bound(Math.round(left / w), 0, 9));
+  if ($("#railnum").textContent !== number) $("#railnum").textContent = number;
 }
 let drag = null,
   stopClick = false;
@@ -330,15 +352,15 @@ function inset() {
 function avail() {
   return Math.max(60, innerHeight - inset() - bar.offsetHeight);
 }
-function mapState(n, b, manual = false) {
-  let val = bound(b, 0, 3);
-  range.value = val;
-  range.style.setProperty("--pos", (val / 3) * 100 + "%");
-  let label = guide[n].stages[Math.round(val)];
-  $("#mapLabel").textContent = label;
-  range.setAttribute("aria-valuetext", label);
-  range.setAttribute("aria-label", guide[n].map + ". Explore chapter moments");
-  visuals.set(n, val, manual);
+// Animate the reading column once per scene. Never move or resize the film still.
+function revealScene(i) {
+  entrance?.progress(1).kill();
+  if (quiet || dragSeek || !window.gsap) return;
+  const parts = pages[i].querySelectorAll(".cap, h3, p:not(.response), .choices");
+  entrance = gsap.fromTo(parts, { y: 14, opacity: 0.62 }, {
+    y: 0, opacity: 1, duration: 0.43, stagger: 0.055, ease: "power2.out",
+    clearProps: "transform,opacity"
+  });
 }
 function activate(i) {
   if (current === i) return;
@@ -353,14 +375,17 @@ function activate(i) {
   bar.style.setProperty("--accent", ch.color);
   $("#chno").textContent = "Chapter " + num(n + 1) + " / 10";
   $("#chtitle").textContent = ch.title;
-  $("#still").src = asset(ch.imgs[s]);
+  const src = asset(ch.imgs[s]);
+  if ($("#still").getAttribute("src") !== src) $("#still").src = src;
   $("#still").alt = "Still for " + ch.scenes[s].title;
   $("#nowlabel").textContent = num(n + 1) + " · " + ch.title;
   $("#nowtitle").textContent = stages[i].title;
-  mapState(n, s);
+  shortPlay.setAttribute("aria-label", "Play animated chapter for " + ch.title + " with English narration and captions");
+  revealScene(i);
   let next = stages[i + 1];
   if (next && next.k < 4) {
     let img = new Image();
+    img.fetchPriority = "low";
     img.src = asset(guide[next.n].imgs[next.k]);
   }
   seen[i] = true;
@@ -370,8 +395,11 @@ function updateTime() {
   const t = Math.floor(cursor);
   if (!dragSeek) seek.value = t;
   seek.style.setProperty("--pos", cursor / 36 + "%");
-  seek.setAttribute("aria-valuetext", timecode(t) + " of 60:00");
-  $("#time").textContent = timecode(t) + " / 60:00";
+  const label = timecode(t) + " / 60:00";
+  if ($("#time").textContent !== label) {
+    seek.setAttribute("aria-valuetext", timecode(t) + " of 60:00");
+    $("#time").textContent = label;
+  }
 }
 function setView(which) {
   viewMode = which;
@@ -429,7 +457,6 @@ function sync() {
     updateTime();
   } else if (which === "end") {
     cursor = 3600;
-    progress();
   }
   later();
 }
@@ -481,7 +508,7 @@ function pause() {
   }
   playing = false;
   document.body.classList.remove("playing");
-  $("#play").setAttribute("aria-label", "Play guided journey");
+  $("#play").setAttribute("aria-label", "Play guided reading");
   $("#play").innerHTML = icon("play");
   cancelAnimationFrame(anim);
   save();
@@ -549,7 +576,7 @@ function play() {
   }
   playing = true;
   document.body.classList.add("playing");
-  $("#play").setAttribute("aria-label", "Pause guided journey");
+  $("#play").setAttribute("aria-label", "Pause guided reading");
   $("#play").innerHTML = icon("pause");
   lastTick = performance.now();
   focusP?.classList.remove("lit");
@@ -574,17 +601,9 @@ function tick(now) {
     activate(i);
     pg.focus({ preventScroll: true });
   }
-  let ps = Array.from(pg.querySelectorAll("p:not(.response)"));
-  let total = ps.reduce((k, p) => k + p.textContent.length, 0) || 1,
-    chars = bound((elapsed - 3) / 75, 0, 1) * total,
-    lit = null;
-  for (let p of ps) {
-    if (chars <= p.textContent.length) {
-      lit = p;
-      break;
-    }
-    chars -= p.textContent.length;
-  }
+  const { parts, total } = paragraphs[i];
+  const chars = bound((elapsed - 3) / 75, 0, 1) * total;
+  const lit = parts.find(part => chars <= part.end)?.el ?? null;
   if (prefs.voice && voicedStep !== i) {
     voicedStep = i;
     speak(i, true, elapsed);
@@ -658,20 +677,6 @@ function seekDone() {
   later();
 }
 for (let evt of ["change", "pointerup", "pointercancel", "blur"]) seek.addEventListener(evt, seekDone);
-range.addEventListener("input", () => {
-  if (playing) pause();
-  mapState(chOf(current), Number(range.value), true);
-});
-range.addEventListener("change", () => tap());
-range.addEventListener("keydown", (e) => {
-  if (!["ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp"].includes(e.key)) return;
-  e.preventDefault();
-  pause();
-  mapState(
-    chOf(current),
-    Math.round(+range.value) + (["ArrowRight", "ArrowUp"].includes(e.key) ? 1 : -1),
-  );
-});
 let soundOn = false,
   ac = null,
   volume;
@@ -794,8 +799,17 @@ let filter = "",
   query = "",
   lastPanel,
   refocus;
+let film;
 function closePanel() {
   if (!dialog.open) return;
+  if (film) {
+    film.destroy();
+    film = null;
+    dialog.classList.remove("cinema");
+    window.visuals.quiet(quiet);
+    if (soundOn && ac) volume.gain.setTargetAtTime(0.56, ac.currentTime, 0.14);
+    progress();
+  }
   inside.innerHTML = "";
   dialog.close();
   refocus?.focus({ preventScroll: true });
@@ -843,36 +857,7 @@ function openPanel(type, n, back = false) {
       ["chapters", "people", "terms", "settings", "sources"]
         .map((t) => '<button class="row" data-panel="' + t + '">' + names[t] + "</button>")
         .join("");
-  if (type === "chapters") {
-    html =
-      '<p class="copy">Pick a chapter to read, or use play for the guided version. Each chapter takes six minutes. Drag the line below the illustration to explore its turning points. Trailers are optional.</p>' +
-      guide
-        .map((ch, i) =>
-          jumpButton(
-            i * 5,
-            '<img src="' +
-              asset(ch.cover) +
-              '" alt=""><span><strong>' +
-              num(i + 1) +
-              " &nbsp; " +
-              ch.title +
-              "</strong><small>" +
-              ch.years +
-              " · " +
-              (i === chOf(current) && isStory
-                ? "Reading now"
-                : [0, 1, 2, 3, 4].every((j) => seen[i * 5 + j])
-                  ? "Visited"
-                  : "4 scenes + 1 question") +
-              "</small></span><time>" +
-              timecode(i * 360) +
-              "</time>",
-            "row",
-          ),
-        )
-        .join("") +
-      '<button class="link" data-panel="review">Review key takeaways</button>';
-  }
+  if (type === "chapters") html = watchlist.menu();
   if (type === "people" || type === "terms") {
     if (!back) {
       filter = "All";
@@ -956,7 +941,7 @@ function openPanel(type, n, back = false) {
         )
         .join("") +
       "</select></label>" +
-      '<label class="option"><span><strong>Guided pace</strong><small>At 0.75× the journey takes 80 minutes</small></span><select data-pref="speed">' +
+      '<label class="option"><span><strong>Reading pace</strong><small>At 0.75× the reading takes 80 minutes</small></span><select data-pref="speed">' +
       [0.75, 1, 1.25, 1.5]
         .map(
           (v) =>
@@ -971,13 +956,13 @@ function openPanel(type, n, back = false) {
         .join("") +
       "</select></label>" +
       '<label class="option"><span><strong>Motion</strong><small>' +
-      (reduce.matches ? "Reduced by your device settings" : "Ambient particles and animated diagrams") +
+      (reduce.matches ? "Reduced by your device settings" : "Ambient particles and scene transitions") +
       '</small></span><input type="checkbox" data-pref="motion" ' +
       (!quiet ? "checked " : "") +
       (reduce.matches ? "disabled" : "") +
       "></label>" +
       ("speechSynthesis" in window
-        ? '<label class="option"><span><strong>Narrate the journey</strong><small>Read scenes aloud during play with your browser’s English voice. Sound controls the ambient music separately.</small></span><input type="checkbox" data-pref="voice" ' +
+        ? '<label class="option"><span><strong>Narrate guided reading</strong><small>Read scenes aloud during play with your browser’s English voice. Sound controls the ambient music separately.</small></span><input type="checkbox" data-pref="voice" ' +
           (prefs.voice ? "checked" : "") +
           "></label>"
         : "") +
@@ -1027,7 +1012,7 @@ function openPanel(type, n, back = false) {
       '</div></details><details><summary>Type and audio</summary><div class="links">' +
       ext("media/anton-OFL.txt", "Anton · SIL Open Font License") +
       ext("media/sans-OFL.txt", "DM Sans · SIL Open Font License") +
-      "</div><p>Original ambient sound generated on this device. Listen uses your browser’s speech service.</p></details>";
+      "</div><p>Original ambient sound generated on this device. Listen uses your browser’s speech service. The animated chapters feature original artwork, synthesised effects and synthetic English narration.</p></details>";
   }
   if (type === "source") {
     title = guide[n].title;
@@ -1051,6 +1036,11 @@ function openPanel(type, n, back = false) {
         )
         .join("");
   }
+  if (type === "short") {
+    if (!n) n = { n: bound(chOf(current), 0, guide.length - 1) };
+    title = guide[n.n].title;
+    dialog.classList.add("cinema");
+  }
   if (type === "clip") {
     const v = clips[n];
     title = v.title;
@@ -1071,6 +1061,11 @@ function openPanel(type, n, back = false) {
     results();
   }
   if (!dialog.open) dialog.showModal();
+  if (type === "short") {
+    window.visuals.quiet(true);
+    if (soundOn && ac) volume.gain.setTargetAtTime(0, ac.currentTime, 0.045);
+    film = Cinema.mount(inside, { ...n, quiet });
+  }
   dialog.scrollTop = 0;
   $(".dialogHead button").focus({ preventScroll: true });
   if (type === "people" && back) {
@@ -1147,6 +1142,16 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (d.action || d.jump || d.panel || d.choice) tap();
+  if (d.watch !== undefined) {
+    const id = d.watch;
+    const n = id === "quick" ? 3 : Number(id) || 0;
+    const mark = id === "resume" && Cinema.read();
+    openPanel("short", {
+      n, t: episodes[n].scenes[Number(d.cut) || 0].at, ...mark,
+      quick: id === "quick", all: id === "all" || id === "resume"
+    });
+    return;
+  }
   if (d.panel) {
     faceIdx = -1;
     openPanel(d.panel);
@@ -1245,9 +1250,6 @@ document.addEventListener("click", (e) => {
       later();
       break;
     }
-    case "resetMap":
-      mapState(chOf(current), Math.min(current % 5, 3));
-      break;
   }
 });
 document.addEventListener("keydown", (e) => {
@@ -1308,7 +1310,7 @@ document.fonts?.ready.then(() => {
 let cached = false;
 function reportNet() {
   $("#net").textContent = cached
-    ? "Guide saved offline · trailers need internet"
+    ? "Guide saved offline · play chapters online once to save them"
     : navigator.onLine
       ? "Trailers need internet"
       : "Offline · trailers unavailable";
@@ -1317,13 +1319,16 @@ reportNet();
 window.addEventListener("offline", reportNet);
 window.addEventListener("online", reportNet);
 if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) {
-  navigator.serviceWorker
+  // Don't compete with the first visible chapter while filling the offline cache.
+  const cacheGuide = () => navigator.serviceWorker
     .register("./sw.js")
     .then(() => navigator.serviceWorker.ready)
     .then((reg) => {
       reg.active?.postMessage("status");
     })
     .catch(() => {});
+  if (document.readyState === "complete") cacheGuide();
+  else window.addEventListener("load", cacheGuide, { once: true });
   navigator.serviceWorker.addEventListener("message", (e) => {
     if (e.data === "available") {
       cached = true;
