@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#03050d" />
+    <meta name="theme-color" content="#040a06" />
     <title>Before Doomsday · Rewind</title>
     <meta
       name="description"
@@ -26,10 +26,8 @@
     <script defer src="cinema/watchlist.js"></script>
     <script defer src="app.js"></script>
   </head>
-  <body>
-    <div class="sky" aria-hidden="true">
-      <div class="starfield"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-    </div>
+  <body data-edition="emerald">
+    <div class="sky" aria-hidden="true"></div>
     <a class="skip" href="#scene-0" data-jump="0">Skip to first chapter</a>
     <header id="top">
       <a class="wordmark" href="#home" aria-label="Rewind home"
@@ -66,7 +64,11 @@
           </div>
           <div class="intro">
             <div class="kicker"><b></b> A MARVEL UNIVERSE RECAP</div>
-            <h1><span>BEFORE</span><span>DOOMSDAY</span></h1>
+            <h1>
+              <span class="sr">Before Doomsday</span>
+              <img src="media/wordmark.svg" width="800" height="292" fetchpriority="high" alt="" />
+              <span class="glare" aria-hidden="true"></span>
+            </h1>
             <div class="facts">
               <span><i data-icon="clock"></i>23 min</span><em></em><span>10 chapters</span><em></em
               ><span>40 scenes</span>
@@ -82,6 +84,9 @@
               </button>
             </div>
           </div>
+          <button class="preview" data-panel="preview" aria-label="Play the nine-second Doomsday preview from Marvel on YouTube">
+            <i data-icon="play"></i><span>Special look<small>0:09</small></span>
+          </button>
         </div>
         <div class="browse">
           <div class="railhead">

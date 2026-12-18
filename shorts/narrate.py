@@ -19,7 +19,8 @@ args.work.mkdir(parents=True, exist_ok=True)
 rate = 22050
 voice = PiperVoice.load(args.model)
 config = SynthesisConfig(length_scale=1.01, noise_scale=.49, noise_w_scale=.57)
-spoken = {"TVA": "T V A", "Shang-Chi": "Shahng Chee", "Mjolnir": "Myol near",
+# Keep the printed name in the script and captions. The double consonants give Ryan /θænɑs/.
+spoken = {"Thanos": "Thannoss", "TVA": "T V A", "Shang-Chi": "Shahng Chee", "Mjolnir": "Myol near",
           "616": "six sixteen", "828": "eight twenty eight", "838":"eight thirty eight",
           "MCU": "M C U", "S.H.I.E.L.D.": "Shield", "X2": "X two", "T'Challa": "Tuh Challa",
           "Sokovia":"Soh koh vee ah", "Latveria":"Lat vee ree ah", "T’Challa":"Tuh Challa",

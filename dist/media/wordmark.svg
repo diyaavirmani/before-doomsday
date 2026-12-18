@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 292">
+  <title>Before Doomsday</title>
+  <defs>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#d6ffe1"/><stop offset=".34" stop-color="#74b790"/>
+      <stop offset=".65" stop-color="#205034"/><stop offset="1" stop-color="#82ce80"/>
+    </linearGradient>
+    <linearGradient id="steel" x1=".04" y1=".02" x2=".08" y2="1">
+      <stop stop-color="#effff1"/><stop offset=".16" stop-color="#b4cbba"/>
+      <stop offset=".35" stop-color="#f1fff6"/><stop offset=".63" stop-color="#b4beb5"/>
+      <stop offset=".66" stop-color="#93a89e"/><stop offset="1" stop-color="#eafcf0"/>
+    </linearGradient>
+    <linearGradient id="shine" x1=".12" x2=".95" y2=".12">
+      <stop stop-color="#173327" stop-opacity=".24"/><stop offset=".22" stop-color="#fff" stop-opacity=".35"/>
+      <stop offset=".46" stop-color="#001913" stop-opacity=".23"/><stop offset=".77" stop-color="#fff" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#324637" stop-opacity=".16"/>
+    </linearGradient>
+    <linearGradient id="jade" x2=".05" y2="1">
+      <stop stop-color="#caffb8"/><stop offset=".54" stop-color="#81eb85"/><stop offset="1" stop-color="#48b866"/>
+    </linearGradient>
+    <path id="e" d="M0 0H102L98 32H39V70H89V100H39V138H103L97 171H0Z"/>
+    <g id="top" fill-rule="evenodd">
+      <path d="M0 0H91L112 21V64L94 82L114 102V146L89 171H0ZM39 31V69H67L74 62V37L68 31ZM39 98V140H68L75 133V106L67 98Z"/>
+      <use xlink:href="#e" x="122"/>
+      <path d="M231 0H332L327 32H270V72H321L317 104H270V171L231 185Z"/>
+      <path d="M363 0H433L458 25V145L432 171H363L338 146V25ZM385 32L377 40V131L385 139H411L419 131V40L411 32Z"/>
+      <path d="M468 0H563L584 21V81L560 105L596 185L547 170L521 108H507V171H468ZM507 32V77H537L545 69V39L538 32Z"/>
+      <use xlink:href="#e" x="596"/>
+    </g>
+    <path id="d" fill-rule="evenodd" d="M0 0H51L62 11V33L51 44H0ZM14 10V34H43L48 29V15L43 10Z"/>
+    <path id="o" fill-rule="evenodd" d="M10 0H55L64 9V35L55 44H10L0 34V10ZM17 10L14 13V31L17 34H47L50 31V13L47 10Z"/>
+    <g id="bottom">
+      <use xlink:href="#d"/>
+      <use xlink:href="#o" x="85"/>
+      <use xlink:href="#o" x="172"/>
+      <path d="M259 44V0H276L296 23L316 0H333V44H319V16L297 41H295L273 16V44Z"/>
+      <path d="M358 44L356 34H403V27H364L356 19V8L364 0H415L417 10H370V17H409L417 25V36L409 44Z"/>
+      <use xlink:href="#d" x="441"/>
+      <path fill-rule="evenodd" d="M522 44L550 0H568L595 44H579L574 36H543L538 44ZM549 26H568L559 10Z"/>
+      <path d="M606 0H624L643 18L662 0H680L650 28V44H636V28Z"/>
+    </g>
+  </defs>
+  <g transform="translate(77 16) skewX(-14)">
+    <use xlink:href="#top" y="9" fill="#07150d" stroke="#05130a" stroke-width="10"/>
+    <use xlink:href="#top" y="6" fill="#183e2b" stroke="url(#edge)" stroke-width="3"/>
+    <use xlink:href="#top" fill="#010b07" stroke="#052014" stroke-width="8"/>
+    <use xlink:href="#top" fill="url(#steel)" stroke="url(#edge)" stroke-width="3"/>
+    <use xlink:href="#top" fill="url(#shine)" stroke="#e3fff0" stroke-opacity=".65" stroke-width="1"/>
+    <path d="M0 0H90L85 5H5V167L0 171ZM122 0H224L218 5H127V166L122 171ZM231 0H332L326 5H236V179L231 185ZM363 0H433L429 5H365L343 27V144L338 146V25ZM468 0H563L558 5H473V166L468 171ZM596 0H698L692 5H601V166L596 171Z" fill="#f8fff9" opacity=".65"/>
+  </g>
+  <g transform="translate(63 222) skewX(-14)">
+    <path d="M-19 -12H699L683 -9H-5ZM-19 58H699L686 61H-5Z" fill="url(#edge)"/>
+    <use xlink:href="#bottom" y="3" stroke="#0b331b" stroke-width="3"/>
+    <use xlink:href="#bottom" fill="url(#jade)"/>
+  </g>
+</svg>

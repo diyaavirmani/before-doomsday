@@ -41,4 +41,4 @@ The export uses the same camera at 24 frames per second with burned-in English c
 
 Use `node shorts/covers.cjs` to rebuild the small chapter previews after artwork changes. Leave the original reading stills in place. Rebuild `dist/cinema/stage.js` with `node shorts/episodes.cjs` after changing drawing code.
 
-The live player's frame scheduler follows display refresh up to 60 Hz. Sound controls the story position. Each frame samples the latest time directly so a slow frame or a seek never leaves a queue of old frames to draw. The small player sizes its backing canvas to the available space and the standalone export retains its own frame rate.
+The live player's frame scheduler draws at up to 30 frames per second and suspends drawing during buffering or pauses. Sound controls the story position. Each frame samples the latest time directly so a slow frame or a seek never leaves a queue of old frames to draw. The small player sizes its backing canvas to the available space and the standalone export retains its own frame rate.

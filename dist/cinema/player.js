@@ -85,17 +85,20 @@ window.Cinema = (() => {
       previewTime=null,closed=false,ended=false,rate=1,from=options.t||0,failed=false;
     const counter=controls.querySelector("time");
     let nextFrame=0,lastUpdate=-1;
+    const frameMs=1000/30;
     // Keep the artwork in 1280x720 coordinates, but only rasterize the pixels
     // the player can display. The expanded player can grow back to full size.
     function fitStage(width){
       if(!width||closed)return;
-      const scale=Math.min(1.5,window.devicePixelRatio||1);
+      const scale=Math.min(width<640?1.5:1.25,window.devicePixelRatio||1);
       const w=Math.min(1280,Math.ceil(width*scale/16)*16);
       if(w===canvas.width)return;
       canvas.width=w;
       canvas.height=w*9/16;
       if(draw)draw(previewTime??audio.currentTime);
     }
+    // Size the backing store before the first paint, including on phones.
+    fitStage(frame.clientWidth);
     const resize=window.ResizeObserver&&new ResizeObserver(([entry])=>fitStage(entry.contentRect.width));
     resize?.observe(frame);
     const shortRoute=options.quick;
@@ -154,10 +157,9 @@ window.Cinema = (() => {
     function loop(now){
       raf=0;
       if(closed||audio.paused||document.hidden)return;
-      // Schedule against the display, not rounded audio samples. Never queue
-      // catch-up frames. The latest audio position always selects the pose.
+      // Sample the latest audio position at 30 fps, dropping missed frames.
       if(now>=nextFrame-1){
-        nextFrame=Math.max(nextFrame+1000/60,now+1000/60-1);
+        nextFrame=(now-nextFrame<frameMs?nextFrame:now)+frameMs;
         tick();
       }
       if(!audio.paused)raf=requestAnimationFrame(loop);
@@ -283,8 +285,12 @@ window.Cinema = (() => {
     });
     on(audio,"loadedmetadata",()=>{previewTime=null});
     on(audio,"seeked",()=>tick());
-    on(audio,"pause",()=>{
+    function stopDrawing(){
       cancelAnimationFrame(raf);raf=0;
+    }
+    on(audio,"waiting",stopDrawing);
+    on(audio,"pause",()=>{
+      stopDrawing();
       drawControls();mark()
     });
     on(audio,"error",()=>{

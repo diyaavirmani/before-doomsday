@@ -17,6 +17,28 @@ if(!site)throw Error("Set SITE to the origin serving dist/");
     await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
     assert.equal(await page.locator("#pages article").count(),0,"Defer the reader on the overview");
     assert(!await page.evaluate(async()=>!!await caches.match("media/tony5.webp")),"Don't prefetch the whole gallery");
+    await page.waitForFunction(()=>!document.querySelector("#home").classList.contains("opening"));
+    assert.equal(await page.evaluate(()=>document.getAnimations().length),0,"Idle overview must stop animating");
+    assert(!await page.evaluate(()=>performance.getEntriesByType("resource").some(r=>r.name.includes("youtube"))));
+    // The official preview loads only on demand. Simulate a blocked third-party player.
+    await page.route("https://www.youtube-nocookie.com/embed/**",r=>r.fulfill({body:"",contentType:"text/html"}));
+    await page.route("https://www.youtube.com/iframe_api",r=>r.fulfill({body:"",contentType:"application/javascript"}));
+    await page.click(".preview");
+    const preview=new URL(await page.locator("iframe.video").getAttribute("src"));
+    assert.equal(preview.pathname,"/embed/X1aFkAkFASk");
+    assert.equal(preview.searchParams.get("start"),"94");
+    assert.equal(preview.searchParams.get("end"),"103");
+    assert.equal(new URL(await page.locator("#inside a").getAttribute("href")).searchParams.get("t"),"94s");
+    await page.evaluate(()=>{
+      window.YT={Player:class {
+        constructor(frame,{events}){queueMicrotask(()=>events.onError({data:5}))}
+        destroy(){}
+      }};
+      window.onYouTubeIframeAPIReady();
+    });
+    await page.waitForSelector("#previewStatus.unavailable");
+    assert.equal(await page.locator("iframe").count(),0);
+    await page.keyboard.press("Escape");
     await page.click("#start");
     await page.waitForFunction(()=>window.track?.currentTime>.35);
     let count=0;

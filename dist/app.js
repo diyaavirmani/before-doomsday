@@ -279,8 +279,10 @@ progress();
 function railControls() {
   const w = cards[1].offsetLeft - cards[0].offsetLeft,
     left = rail.scrollLeft;
-  $("#prev").disabled = left < 2;
-  $("#next").disabled = left + rail.clientWidth >= rail.scrollWidth - 2;
+  const first = left < 2, last = left + rail.clientWidth >= rail.scrollWidth - 2;
+  const prev = $("#prev"), next = $("#next");
+  if (prev.disabled !== first) prev.disabled = first;
+  if (next.disabled !== last) next.disabled = last;
   const number = num(1 + bound(Math.round(left / w), 0, 9));
   if ($("#railnum").textContent !== number) $("#railnum").textContent = number;
 }
@@ -392,12 +394,14 @@ function activate(i) {
   pages[i].classList.add("active");
   story.style.setProperty("--accent", ch.color);
   bar.style.setProperty("--accent", ch.color);
-  $("#chno").textContent = "Chapter " + num(n + 1) + " / 10";
-  $("#chtitle").textContent = ch.title;
+  if ($("#chtitle").textContent !== ch.title) {
+    $("#chno").textContent = "Chapter " + num(n + 1) + " / 10";
+    $("#chtitle").textContent = ch.title;
+    $("#nowlabel").textContent = num(n + 1) + " · " + ch.title;
+    shortPlay.setAttribute("aria-label", "Play animated chapter for " + ch.title + " with English narration and captions");
+  }
   showStill(n, s);
-  $("#nowlabel").textContent = num(n + 1) + " · " + ch.title;
   $("#nowtitle").textContent = stages[i].title;
-  shortPlay.setAttribute("aria-label", "Play animated chapter for " + ch.title + " with English narration and captions");
   revealScene(i);
   if (!seen[i]) {
     seen[i] = true;
@@ -415,7 +419,10 @@ function updateTime() {
   }
 }
 function setView(which) {
-  if (which !== "cover") ensureReader();
+  if (which !== "cover") {
+    $("#home").classList.remove("opening");
+    ensureReader();
+  }
   viewMode = which;
   isStory = which === "story";
   bar.hidden = !isStory;
@@ -771,7 +778,8 @@ function speak(i, guided = false, elapsed = 0) {
       stopVoice();
       return;
     }
-    let utter = new SpeechSynthesisUtterance(parts.shift());
+    const line = parts.shift().replace(/\bThanos\b/g, "Thannoss");
+    const utter = new SpeechSynthesisUtterance(line);
     utter.lang = "en-IN";
     const voices = speechSynthesis.getVoices().filter((v) => v.localService && /^en[-_]/.test(v.lang));
     let voice = voices.find((v) => v.lang === "en-IN") || voices[0];
@@ -816,9 +824,64 @@ let filter = "",
   query = "",
   lastPanel,
   refocus;
-let film;
+// Only the preview needs the YouTube API, to detect blocked or stalled playback.
+let film, disposePreview, youtubeReady;
+function watchPreview(frame) {
+  let player, closed = false;
+  const status = $("#previewStatus");
+  const timeout = setTimeout(unavailable, 9500);
+  function unavailable() {
+    if (closed) return;
+    dispose();
+    frame.remove();
+    status.textContent = "The preview couldn’t start here.";
+    status.classList.add("unavailable");
+  }
+  function dispose() {
+    if (closed) return;
+    closed = true;
+    clearTimeout(timeout);
+    player?.destroy();
+  }
+  if (!youtubeReady) {
+    youtubeReady = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      window.onYouTubeIframeAPIReady = resolve;
+      script.src = "https://www.youtube.com/iframe_api";
+      script.onerror = () => {
+        youtubeReady = null;
+        script.remove();
+        reject();
+      };
+      document.head.append(script);
+    });
+  }
+  function checkState({target}) {
+    if (closed) return;
+    const state = target.getPlayerState();
+    if (state === 1 || state === 2 || state === 0) {
+      clearTimeout(timeout);
+      status.textContent = "";
+    }
+  }
+  youtubeReady.then(() => {
+    if (closed) return;
+    player = new YT.Player(frame, {events: {
+      onReady: checkState,
+      onStateChange: checkState,
+      onAutoplayBlocked() {
+        clearTimeout(timeout);
+        status.textContent = "Press play in the video to start the preview.";
+      },
+      onError: unavailable,
+    }});
+  }).catch(unavailable);
+  return dispose;
+}
 function closePanel() {
   if (!dialog.open) return;
+  disposePreview?.();
+  disposePreview = null;
   if (film) {
     film.destroy();
     film = null;
@@ -859,6 +922,7 @@ function srcs(n) {
 }
 function openPanel(type, n, back = false) {
   if (!dialog.open) {
+    $("#home").classList.remove("opening");
     pause();
     stopVoice();
     refocus = document.activeElement;
@@ -972,7 +1036,7 @@ function openPanel(type, n, back = false) {
         .join("") +
       "</select></label>" +
       '<label class="option"><span><strong>Motion</strong><small>' +
-      (reduce.matches ? "Reduced by your device settings" : "Twinkling stars and scene transitions") +
+      (reduce.matches ? "Reduced by your device settings" : "Title reveal and scene transitions") +
       '</small></span><input type="checkbox" data-pref="motion" ' +
       (!quiet ? "checked " : "") +
       (reduce.matches ? "disabled" : "") +
@@ -1058,17 +1122,35 @@ function openPanel(type, n, back = false) {
     title = guide[n.n].title;
     dialog.classList.add("cinema");
   }
-  if (type === "clip") {
-    const v = clips[n];
+  if (type === "clip" || type === "preview") {
+    // Keep YouTube entirely off the initial render path.
+    const preview = type === "preview";
+    const v = preview
+      ? { id: "X1aFkAkFASk", title: "Doomsday · Special look", by: "Marvel Entertainment" }
+      : clips[n];
     title = v.title;
+    const params = new URLSearchParams({rel: "0"});
+    if (preview) {
+      params.set("start", "94");
+      params.set("end", "103");
+      params.set("playsinline", "1");
+      params.set("autoplay", "1");
+      params.set("enablejsapi", "1");
+      params.set("origin", location.origin);
+    }
     html =
       (navigator.onLine
-        ? '<iframe class="video" title="Official trailer" allow="fullscreen; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/' +
+        ? '<iframe class="video" title="Official Marvel video" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/' +
           v.id +
-          '?rel=0" allowfullscreen></iframe>'
-        : "<p>You’re offline. You can still read the full chapter.</p>") +
+          "?" + params +
+          '" allowfullscreen></iframe>'
+        : "<p>You’re offline. Reconnect to watch this video.</p>") +
+      (preview && navigator.onLine
+        ? '<p id="previewStatus" role="status">Loading the nine-second clip from Marvel Entertainment…</p>'
+        : "") +
       '<div class="mini">' +
-      ext("https://www.youtube.com/watch?v=" + v.id, "Watch on YouTube · " + v.by, "link") +
+      ext("https://www.youtube.com/watch?v=" + v.id + (preview ? "&t=94s" : ""),
+        preview ? "Open on YouTube at 1:34 ↗" : "Watch on YouTube · " + v.by, preview ? "outline" : "link") +
       "</div>";
   }
   $("#panelTitle").textContent = title;
@@ -1078,6 +1160,9 @@ function openPanel(type, n, back = false) {
     results();
   }
   if (!dialog.open) dialog.showModal();
+  if (type === "preview" && inside.querySelector("iframe")) {
+    disposePreview = watchPreview(inside.querySelector("iframe"));
+  }
   if (type === "short") {
     if (soundOn && ac) volume.gain.setTargetAtTime(0, ac.currentTime, 0.045);
     film = Cinema.mount(inside, { ...n, quiet });
@@ -1321,6 +1406,12 @@ function restore() {
   railControls();
 }
 restore();
+// A one-shot title reveal. Direct chapter visits skip it entirely.
+if (viewMode === "cover" && !quiet) {
+  const cover = $("#home");
+  cover.classList.add("opening");
+  window.setTimeout(() => cover.classList.remove("opening"), 1950);
+}
 document.fonts?.ready.then(() => {
   railControls();
   if (saved.view === "story" && isStory && !playing && saved.cursor === cursor) restore();
