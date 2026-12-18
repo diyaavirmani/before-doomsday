@@ -816,11 +816,13 @@ const names = {
   sources: "Sources & artwork",
   menu: "Explore",
 };
-// Keep the character text available when a portrait hasn't been viewed online.
+// Keep names and definitions readable if the image is unavailable offline.
 inside.addEventListener("error", event => {
-  if (event.target.matches?.(".portrait, [data-person] img")) event.target.hidden = true;
+  if (event.target.matches?.(".portrait, .person img, [data-person] img")) event.target.hidden = true;
 }, true);
-let filter = "",
+const galleries = { people, terms };
+let galleryTop = 0,
+  filter = "",
   query = "",
   lastPanel,
   refocus;
@@ -900,6 +902,7 @@ function closePanel() {
   }
   inside.innerHTML = "";
   dialog.close();
+  if (location.hash === "#glossary") history.replaceState(null, "", location.pathname + location.search);
   refocus?.focus({ preventScroll: true });
   later();
 }
@@ -947,28 +950,29 @@ function openPanel(type, n, back = false) {
         .map((t) => '<button class="row" data-panel="' + t + '">' + names[t] + "</button>")
         .join("");
   if (type === "chapters") html = watchlist.menu();
-  if (type === "people" || type === "terms") {
+  const entries = galleries[type];
+  if (entries) {
     if (!back) {
       filter = "All";
       query = "";
     }
+    const kind = type === "people" ? "person" : "term";
+    const prompt = type === "people" ? "Find a name or alias" : "Find a term or search its meaning";
+    const groups = ["All", ...new Set(entries.map((entry) => entry[2]))];
     html =
-      '<input class="search" type="search" aria-label="Search ' +
-      names[type] +
-      '" placeholder="' +
-      (type === "people" ? "Find a name or alias" : "Look up a word, like “variant”") +
-      '">';
-    if (type === "people")
-      html +=
-        '<div class="filters" aria-label="Groups">' +
-        ["All", ...new Set(people.map((p) => p[2]))]
-          .map(
-            (f) =>
-              '<button data-filter="' + f + '" aria-pressed="' + (f === filter) + '">' + f + "</button>",
-          )
-          .join("") +
-        "</div>";
-    html += '<div id="results" class="' + type + '"></div>';
+      `<input class="search" type="search" aria-label="Search ${title}" placeholder="${prompt}">
+       <div class="filters" role="group" aria-label="Filter ${title}">` +
+      groups.map(group =>
+        `<button data-filter="${group}" aria-pressed="${group === filter}">${group}</button>`
+      ).join("") +
+      '</div><div id="results">' +
+      entries.map(([name, caption, , pic], i) =>
+        `<button class="person" data-${kind}="${i}">
+           <img alt="" loading="lazy" decoding="async" src="${asset(pic)}">
+           <strong>${name}</strong><small>${caption}</small>
+         </button>`
+      ).join("") +
+      '</div><p class="notice" role="status" hidden>No matches. Try another search or category.</p>';
   }
   if (type === "faces") {
     faceIdx = n;
@@ -997,13 +1001,14 @@ function openPanel(type, n, back = false) {
         .join("") +
       '<button class="link" data-panel="people">All characters</button>';
   }
-  if (type === "person") {
-    let [name, alias, group, pic, ch, s, info] = people[n];
+  if (type === "person" || type === "term") {
+    const isTerm = type === "term";
+    const [name, alias, group, pic, ch, s, info, alt = ""] = (isTerm ? terms : people)[n];
     title = name;
     html =
       '<img class="portrait" src="' +
       asset(pic) +
-      '" alt=""><div class="cap">' +
+      '" alt="' + alt + '"><div class="cap">' +
       group +
       "</div><h3>" +
       alias +
@@ -1011,7 +1016,10 @@ function openPanel(type, n, back = false) {
       info +
       '</p><div class="ctas">' +
       jumpButton(ch * 5 + s, "Read scene", "solid") +
-      '<button data-action="cast" class="outline">Back to characters</button></div>';
+      (isTerm
+        ? '<button data-action="glossary" class="outline">Back to glossary</button>'
+        : '<button data-action="cast" class="outline">Back to characters</button>') +
+      "</div>";
   }
   if (type === "settings") {
     html =
@@ -1092,6 +1100,7 @@ function openPanel(type, n, back = false) {
               : idx < 0
                 ? guide.find((c) => c.cover === key)?.title ||
                   people.find((p) => p[3] === key)?.[0] ||
+                  terms.find((t) => t[3] === key)?.[0] ||
                   "Supplementary still"
                 : ch.scenes[ch.imgs.indexOf(key)].title) +
               " · " +
@@ -1164,7 +1173,7 @@ function openPanel(type, n, back = false) {
   }
   $("#panelTitle").textContent = title;
   inside.innerHTML = html;
-  if (type === "terms" || type === "people") {
+  if (entries) {
     $(".search").value = query;
     results();
   }
@@ -1178,50 +1187,24 @@ function openPanel(type, n, back = false) {
   }
   dialog.scrollTop = 0;
   $(".dialogHead button").focus({ preventScroll: true });
-  if (type === "people" && back) {
-    let el = $('[data-person="' + n + '"]');
-    el?.focus();
-    $(".filters [aria-pressed=true]")?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  if (entries && back) {
+    dialog.scrollTop = galleryTop;
+    $("#results").children[n]?.focus({ preventScroll: true });
   }
 }
 function results() {
-  let q = query.toLowerCase().trim(),
-    cast = lastPanel === "people",
-    all = cast ? people : terms;
-  let html = all
-    .map((p, i) => {
-      if (
-        !p
-          .slice(0, cast ? 3 : 2)
-          .join(" ")
-          .toLowerCase()
-          .includes(q) ||
-        (cast && filter !== "All" && p[2] !== filter)
-      )
-        return "";
-      return cast
-        ? '<button class="person" data-person="' +
-            i +
-            '"><img alt="" loading="lazy" src="' +
-            asset(p[3]) +
-            '"><strong>' +
-            p[0] +
-            "</strong><small>" +
-            p[1] +
-            "</small></button>"
-        : "<details " +
-            (q ? "open" : "") +
-            "><summary>" +
-            p[0] +
-            '</summary><p class="copy">' +
-            p[1] +
-            "</p>" +
-            jumpButton(p[2] * 5, "Chapter " + num(p[2] + 1) + " · " + guide[p[2]].title) +
-            "</details>";
-    })
-    .join("");
-  $("#results").innerHTML =
-    html || '<p class="notice">No matches. Try another name or clear the search.</p>';
+  // Keep the existing image elements while typing or switching categories.
+  const q = query.toLowerCase().trim();
+  const cards = $("#results").children;
+  let matches = 0;
+  galleries[lastPanel].forEach(([name, caption, group, , , , info], i) => {
+    const fields = [name, caption, group];
+    if (lastPanel === "terms") fields.push(info);
+    const show = (filter === "All" || group === filter) && fields.join(" ").toLowerCase().includes(q);
+    cards[i].hidden = !show;
+    if (show) matches++;
+  });
+  $("#inside .notice").hidden = matches > 0;
 }
 inside.addEventListener("input", (e) => {
   if (e.target.matches(".search")) {
@@ -1240,7 +1223,7 @@ inside.addEventListener("change", (e) => {
   save();
   tap();
 });
-let personIdx = 0,
+let entryIdx = 0,
   faceIdx = -1;
 document.addEventListener("click", (e) => {
   let el = e.target.closest("button,a");
@@ -1280,9 +1263,10 @@ document.addEventListener("click", (e) => {
     openPanel("clip", +d.clip);
     return;
   }
-  if (d.person !== undefined) {
-    personIdx = +d.person;
-    openPanel("person", personIdx);
+  if (d.person !== undefined || d.term !== undefined) {
+    if (galleries[lastPanel]) galleryTop = dialog.scrollTop;
+    entryIdx = Number(d.term ?? d.person);
+    openPanel(d.term !== undefined ? "term" : "person", entryIdx);
     return;
   }
   if (d.source !== undefined) {
@@ -1317,9 +1301,12 @@ document.addEventListener("click", (e) => {
     case "close":
       closePanel();
       break;
+    case "glossary":
+      openPanel("terms", entryIdx, true);
+      break;
     case "cast":
       if (faceIdx >= 0) openPanel("faces", faceIdx);
-      else openPanel("people", personIdx, true);
+      else openPanel("people", entryIdx, true);
       break;
     case "sound":
       toggleSound();
@@ -1415,8 +1402,12 @@ function restore() {
   railControls();
 }
 restore();
-// A one-shot title reveal. Direct chapter visits skip it entirely.
-if (viewMode === "cover" && !quiet) {
+// A shared glossary link opens directly over the reader or overview.
+window.addEventListener("hashchange", () => {
+  if (location.hash === "#glossary" && !dialog.open) openPanel("terms");
+});
+if (location.hash === "#glossary") openPanel("terms");
+else if (viewMode === "cover" && !quiet) {
   const cover = $("#home");
   cover.classList.add("opening");
   window.setTimeout(() => cover.classList.remove("opening"), 1950);

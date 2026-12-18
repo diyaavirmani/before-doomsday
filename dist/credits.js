@@ -78,3 +78,23 @@ Object.assign(window.credits, {
   wanda2: "https://www.digitalspy.com/movies/a854100/avengers-infinity-war-vision-scarlet-witch-plot/",
   lokiA2: "https://www.fatherly.com/play/loki-action-figure-spoilers",
 });
+
+// Glossary artwork
+Object.assign(window.credits, {
+  asgard: "https://www.fotogramas.es/noticias-cine/a19449621/thor-ragnarok-estreno-planetas/",
+  blip: "https://medium.com/%40EmmaLouiseBacke/grief-and-getting-beyond-the-endgame-55f95148dad4",
+  earth616: "https://www.cinemablend.com/superheroes/marvel-cinematic-universe/marvel-avengers-tower-buyer-revealed-guesses",
+  earth828: "https://www.yardbarker.com/entertainment/articles/the_baxter_building_from_the_fantastic_four_first_steps_is_listed_on_zillow/s1_17316_42425598",
+  incursion: "https://epicstream.com/article/doctor-strange-in-the-multiverse-of-madness-what-is-an-incursion",
+  multiverse: "https://medium.com/%40dheerajr17/the-infinite-lottery-26ba7d2f9f7e",
+  mutant: "https://www.filmstarts.de/nachrichten/1000002688.html",
+  sacred: "https://www.bozonneveld.com/loki",
+  accords: "https://isenacode.com/the-boys-la-serie-mas-vista-de-amazon-prime-video/",
+  talokan: "https://www.gq.com.tw/entertainment/article/%E7%B4%8D%E6%91%A9-%E9%BB%91%E8%B1%B92-%E7%93%A6%E5%B9%B2%E9%81%94%E8%90%AC%E6%AD%B2-%E6%BC%AB%E5%A8%81-marvel-%E9%98%BF%E8%8C%B2%E7%89%B9%E5%85%8B%E7%A5%9E%E8%A9%B1-%E7%BE%BD%E8%9B%87%E7%A5%9E-%E5%BA%AB%E5%BA%AB%E7%88%BE%E5%9D%8E-%E5%A1%94%E6%B4%9B%E5%9D%8E",
+  heist: "https://cinema.everyeye.it/notizie/avengers-endgame-look-viaggio-ispirati-guardiani-400076.html",
+  timeline: "https://www.digitalspy.com/movies/a37230234/avengers-endgame-theory-loki-tva-doctor-strange/",
+  variant: "https://www.menshealth.com/entertainment/a36969213/loki-episode-5-easter-eggs/",
+  vibranium: "https://www.looper.com/249086/the-history-of-wakanda-explained/",
+  void: "https://as.com/meristation/cine/la-version-maligna-del-vigia-de-thunderbolts-se-inspiro-en-el-bombardeo-nuclear-de-hiroshima-n/",
+  wakanda: "https://afropunk.com/2019/04/wakanda-is-the-4th-most-popular-african-country-on-tv/",
+});

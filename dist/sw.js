@@ -1,4 +1,4 @@
-const VERSION = "rewind-static-recaps-13";
+const VERSION = "rewind-static-recaps-14";
 const MEDIA = "rewind-scenes-v1";
 // Everything needed to read offline, plus one small cover per chapter.
 // Cache the full-resolution stills and audio only when viewers request them.
@@ -72,12 +72,14 @@ self.addEventListener("activate", event => event.waitUntil((async () => {
     }
   }
   await self.clients.claim();
-  if (legacy) {
+  if (older.length) {
     const windows = await self.clients.matchAll({type:"window"});
     // A navigation fetch must wait for activation to finish. Do not wait
     // for that fetch inside the activation event itself.
     for (const client of windows) {
       const url = new URL(client.url);
+      // The previous shell doesn't recognise direct glossary links.
+      if (!legacy && url.hash !== "#glossary") continue;
       if (url.origin === self.location.origin && ["/", "/index.html"].includes(url.pathname))
         client.navigate(client.url).catch(() => {});
     }

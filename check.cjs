@@ -77,7 +77,12 @@ for (const [name, alias, group, img, c, s, txt] of people) {
   assert(name && alias && group && guide[c].scenes[s] && txt);
   artwork.add(img);
 }
-for (const [term, meaning, c] of terms) assert(term && meaning && guide[c]);
+assert.equal(new Set(terms.map(t => t[0])).size, terms.length, "Duplicate glossary term");
+assert.equal(new Set(terms.map(t => t[3])).size, terms.length, "Glossary images should be distinct");
+for (const [term, caption, group, img, c, s, meaning, alt] of terms) {
+  assert(term && caption && group && guide[c]?.scenes[s] && meaning && alt, "Incomplete term " + term);
+  artwork.add(img);
+}
 for (const key of artwork) {
   assert.equal(new URL(credits[key]).protocol, "https:");
   assert(fs.statSync("media/" + key + ".webp").size > 2000);

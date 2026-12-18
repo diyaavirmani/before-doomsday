@@ -1049,9 +1049,8 @@ select {
 }
 .filters {
   display: flex;
-  gap: 0.3rem;
-  overflow: auto;
-  scrollbar-width: thin;
+  flex-wrap: wrap;
+  column-gap: 0.3rem;
   margin-bottom: 0.5rem;
 }
 .filters button {
@@ -1065,7 +1064,7 @@ select {
   color: var(--green);
   border-color: var(--green);
 }
-#results.people {
+#results {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1.5rem 0.9rem;
@@ -1502,7 +1501,11 @@ details[open] summary,
     width: 4.65rem;
     height: 3.3rem;
   }
-  #results.people {
+  .filters button {
+    font-size: 0.88rem;
+    padding: 0 0.45rem;
+  }
+  #results {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .row strong {
