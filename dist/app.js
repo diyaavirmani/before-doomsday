@@ -829,18 +829,22 @@ let film, disposePreview, youtubeReady;
 function watchPreview(frame) {
   let player, closed = false;
   const status = $("#previewStatus");
-  const timeout = setTimeout(unavailable, 9500);
+  let timeout = setTimeout(unavailable, 8000);
+  function clearDeadline() {
+    clearTimeout(timeout);
+    timeout = null;
+  }
   function unavailable() {
     if (closed) return;
     dispose();
     frame.remove();
-    status.textContent = "The preview couldn’t start here.";
+    status.textContent = "The preview couldn’t play here.";
     status.classList.add("unavailable");
   }
   function dispose() {
     if (closed) return;
     closed = true;
-    clearTimeout(timeout);
+    clearDeadline();
     player?.destroy();
   }
   if (!youtubeReady) {
@@ -856,11 +860,15 @@ function watchPreview(frame) {
       document.head.append(script);
     });
   }
-  function checkState({target}) {
+  function checkState({target, data}) {
     if (closed) return;
-    const state = target.getPlayerState();
-    if (state === 1 || state === 2 || state === 0) {
-      clearTimeout(timeout);
+    const state = data ?? target.getPlayerState();
+    if (state === YT.PlayerState.BUFFERING) {
+      // A manual start after blocked autoplay needs a fresh deadline.
+      if (timeout === null) timeout = setTimeout(unavailable, 8000);
+      status.textContent = "Loading the preview…";
+    } else if ([YT.PlayerState.PLAYING, YT.PlayerState.PAUSED, YT.PlayerState.ENDED].includes(state)) {
+      clearDeadline();
       status.textContent = "";
     }
   }
@@ -870,8 +878,9 @@ function watchPreview(frame) {
       onReady: checkState,
       onStateChange: checkState,
       onAutoplayBlocked() {
-        clearTimeout(timeout);
-        status.textContent = "Press play in the video to start the preview.";
+        if (closed) return;
+        clearDeadline();
+        status.textContent = "Marvel Entertainment · 1:34–1:43";
       },
       onError: unavailable,
     }});

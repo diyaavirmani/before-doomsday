@@ -1,4 +1,4 @@
-const VERSION = "rewind-static-recaps-12";
+const VERSION = "rewind-static-recaps-13";
 const MEDIA = "rewind-scenes-v1";
 // Everything needed to read offline, plus one small cover per chapter.
 // Cache the full-resolution stills and audio only when viewers request them.

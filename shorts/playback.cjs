@@ -30,12 +30,23 @@ if(!site)throw Error("Set SITE to the origin serving dist/");
     assert.equal(preview.searchParams.get("end"),"103");
     assert.equal(new URL(await page.locator("#inside a").getAttribute("href")).searchParams.get("t"),"94s");
     await page.evaluate(()=>{
-      window.YT={Player:class {
-        constructor(frame,{events}){queueMicrotask(()=>events.onError({data:5}))}
-        destroy(){}
-      }};
+      window.YT={
+        PlayerState:{BUFFERING:3,PLAYING:1,PAUSED:2,ENDED:0},
+        Player:class {
+          constructor(frame,{events}){window.previewEvents=events}
+          destroy(){}
+        }
+      };
       window.onYouTubeIframeAPIReady();
     });
+    await page.waitForFunction(()=>!!window.previewEvents);
+    await page.evaluate(()=>previewEvents.onAutoplayBlocked());
+    assert.match(await page.locator("#previewStatus").innerText(),/1:34–1:43/);
+    await page.evaluate(()=>previewEvents.onStateChange({data:3}));
+    assert.match(await page.locator("#previewStatus").innerText(),/Loading/);
+    await page.evaluate(()=>previewEvents.onStateChange({data:1}));
+    assert.equal(await page.locator("#previewStatus").textContent(),"");
+    await page.evaluate(()=>previewEvents.onError({data:5}));
     await page.waitForSelector("#previewStatus.unavailable");
     assert.equal(await page.locator("iframe").count(),0);
     await page.keyboard.press("Escape");
