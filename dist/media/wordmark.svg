@@ -1,23 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 292">
   <title>Before Doomsday</title>
   <defs>
-    <linearGradient id="edge" x2="0" y2="1">
-      <stop stop-color="#d6ffe1"/><stop offset=".34" stop-color="#74b790"/>
-      <stop offset=".65" stop-color="#205034"/><stop offset="1" stop-color="#82ce80"/>
+    <linearGradient id="edge" x2=".3" y2="1">
+      <stop stop-color="#c7ffbf"/><stop offset=".26" stop-color="#4caa65"/>
+      <stop offset=".56" stop-color="#0c331a"/><stop offset="1" stop-color="#85db72"/>
     </linearGradient>
-    <linearGradient id="steel" x1=".04" y1=".02" x2=".08" y2="1">
-      <stop stop-color="#effff1"/><stop offset=".16" stop-color="#b4cbba"/>
-      <stop offset=".35" stop-color="#f1fff6"/><stop offset=".63" stop-color="#b4beb5"/>
-      <stop offset=".66" stop-color="#93a89e"/><stop offset="1" stop-color="#eafcf0"/>
+    <linearGradient id="steel" x1=".3" y1="0" x2=".33" y2="1">
+      <stop stop-color="#f1fff8"/><stop offset=".16" stop-color="#adbdbb"/>
+      <stop offset=".34" stop-color="#d6dde0"/><stop offset=".63" stop-color="#99a5af"/>
+      <stop offset=".85" stop-color="#c1cbce"/><stop offset="1" stop-color="#eaf7e8"/>
     </linearGradient>
-    <linearGradient id="shine" x1=".12" x2=".95" y2=".12">
-      <stop stop-color="#173327" stop-opacity=".24"/><stop offset=".22" stop-color="#fff" stop-opacity=".35"/>
-      <stop offset=".46" stop-color="#001913" stop-opacity=".23"/><stop offset=".77" stop-color="#fff" stop-opacity=".6"/>
-      <stop offset="1" stop-color="#324637" stop-opacity=".16"/>
+    <linearGradient id="shine" x1="0" x2="1" y2=".4">
+      <stop stop-color="#11342d" stop-opacity=".16"/><stop offset=".19" stop-color="#fff" stop-opacity=".36"/>
+      <stop offset=".41" stop-color="#17262c" stop-opacity=".24"/><stop offset=".72" stop-color="#fff" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#164224" stop-opacity=".22"/>
     </linearGradient>
-    <linearGradient id="jade" x2=".05" y2="1">
-      <stop stop-color="#caffb8"/><stop offset=".54" stop-color="#81eb85"/><stop offset="1" stop-color="#48b866"/>
+    <linearGradient id="jade" x2="1" y2=".08">
+      <stop stop-color="#509b4b"/><stop offset=".47" stop-color="#aaff96"/>
+      <stop offset=".73" stop-color="#77e365"/><stop offset="1" stop-color="#51a954"/>
     </linearGradient>
+    <pattern id="brushed" patternUnits="userSpaceOnUse" width="43" height="21" patternTransform="rotate(-18)">
+      <path stroke="#0a221f" stroke-opacity=".17" stroke-width=".65" d="M1 1H28M14 3H32M30 5H43M0 5H10M4 8H36M18 10H24M0 14H16M27 15H40M9 19H31"/>
+      <path stroke="white" stroke-opacity=".4" stroke-width=".5" d="M3 2H29M6 4H19M14 7H38M22 12H32M0 16H9M28 18H42"/>
+    </pattern>
     <path id="e" d="M0 0H102L98 32H39V70H89V100H39V138H103L97 171H0Z"/>
     <g id="top" fill-rule="evenodd">
       <path d="M0 0H91L112 21V64L94 82L114 102V146L89 171H0ZM39 31V69H67L74 62V37L68 31ZM39 98V140H68L75 133V106L67 98Z"/>
@@ -40,17 +45,19 @@
       <path d="M606 0H624L643 18L662 0H680L650 28V44H636V28Z"/>
     </g>
   </defs>
-  <g transform="translate(77 16) skewX(-14)">
+  <g transform="translate(84 16) skewX(-16)">
     <use xlink:href="#top" y="9" fill="#07150d" stroke="#05130a" stroke-width="10"/>
     <use xlink:href="#top" y="6" fill="#183e2b" stroke="url(#edge)" stroke-width="3"/>
     <use xlink:href="#top" fill="#010b07" stroke="#052014" stroke-width="8"/>
-    <use xlink:href="#top" fill="url(#steel)" stroke="url(#edge)" stroke-width="3"/>
+    <use xlink:href="#top" fill="url(#steel)" stroke="#388d43" stroke-width="5"/>
+    <use xlink:href="#top" fill="url(#brushed)" stroke="#0d2c15" stroke-width="2"/>
     <use xlink:href="#top" fill="url(#shine)" stroke="#e3fff0" stroke-opacity=".65" stroke-width="1"/>
     <path d="M0 0H90L85 5H5V167L0 171ZM122 0H224L218 5H127V166L122 171ZM231 0H332L326 5H236V179L231 185ZM363 0H433L429 5H365L343 27V144L338 146V25ZM468 0H563L558 5H473V166L468 171ZM596 0H698L692 5H601V166L596 171Z" fill="#f8fff9" opacity=".65"/>
   </g>
-  <g transform="translate(63 222) skewX(-14)">
+  <g transform="translate(96 222) skewX(-16) scale(.90 .98)">
     <path d="M-19 -12H699L683 -9H-5ZM-19 58H699L686 61H-5Z" fill="url(#edge)"/>
     <use xlink:href="#bottom" y="3" stroke="#0b331b" stroke-width="3"/>
-    <use xlink:href="#bottom" fill="url(#jade)"/>
+    <use xlink:href="#bottom" fill="url(#jade)" stroke="#b3f79e" stroke-width=".75"/>
+    <use xlink:href="#bottom" fill="url(#brushed)"/>
   </g>
 </svg>

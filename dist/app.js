@@ -152,8 +152,6 @@ function ensureReader() {
           (k === 4 ? " quiz" : "") +
           '" id="scene-' +
           i +
-          '" style="--accent:' +
-          ch.color +
           '" aria-labelledby="title-' +
           i +
           '"><div class="cap">' +
@@ -383,7 +381,7 @@ function revealScene(i) {
     { duration: 260, delay: index * 30, fill: "backwards", easing: "ease-out" },
   ));
 }
-function activate(i) {
+function activate(i, animate = true) {
   if (current === i) return;
   if (current >= 0) pages[current].classList.remove("active");
   if (reading !== i) stopVoice();
@@ -392,8 +390,6 @@ function activate(i) {
     ch = guide[n],
     s = Math.min(k, 3);
   pages[i].classList.add("active");
-  story.style.setProperty("--accent", ch.color);
-  bar.style.setProperty("--accent", ch.color);
   if ($("#chtitle").textContent !== ch.title) {
     $("#chno").textContent = "Chapter " + num(n + 1) + " / 10";
     $("#chtitle").textContent = ch.title;
@@ -402,25 +398,26 @@ function activate(i) {
   }
   showStill(n, s);
   $("#nowtitle").textContent = stages[i].title;
-  revealScene(i);
+  if (animate) revealScene(i);
   if (!seen[i]) {
     seen[i] = true;
     markCard(n);
   }
 }
+let displayedSecond = -1;
 function updateTime() {
   const t = Math.floor(cursor);
-  const label = timecode(t) + " / 60:00";
   if (!dragSeek && +seek.value !== t) seek.value = t;
-  if ($("#time").textContent !== label) {
-    seek.style.setProperty("--pos", t / 36 + "%");
-    seek.setAttribute("aria-valuetext", timecode(t) + " of 60:00");
-    $("#time").textContent = label;
-  }
+  if (t === displayedSecond) return;
+  displayedSecond = t;
+  const elapsed = timecode(t);
+  seek.style.setProperty("--pos", t / 36 + "%");
+  seek.setAttribute("aria-valuetext", elapsed + " of 60:00");
+  $("#time").textContent = elapsed + " / 60:00";
 }
 function setView(which) {
   if (which !== "cover") {
-    $("#home").classList.remove("opening");
+    stopIntro?.();
     ensureReader();
   }
   viewMode = which;
@@ -434,7 +431,8 @@ function setView(which) {
 function sync() {
   pending = false;
   if (dialog.open || dragSeek) return;
-  if (playing || performance.now() < freezeUntil) {
+  if (playing) return;
+  if (performance.now() < freezeUntil) {
     $("#top").classList.toggle("solidbg", scrollY > 30 || isStory);
     return;
   }
@@ -455,7 +453,9 @@ function sync() {
   }
   $("#top").classList.toggle("solidbg", scrollY > 30 || isStory);
   if (isStory) {
-    let line = scrollY + inset() + avail() * 0.42;
+    const top = inset(), yStart = scrollY + top;
+    const room = Math.max(60, innerHeight - top - bar.offsetHeight);
+    const line = yStart + room * 0.42;
     let lo = 0,
       hi = 49;
     while (lo < hi) {
@@ -469,13 +469,12 @@ function sync() {
       Math.abs(pages[Math.max(lo, current)].offsetTop - line) < 9
     )
       lo = current;
-    activate(lo);
-    let pg = pages[lo],
-      d = pg.offsetHeight;
-    cursor =
-      offset(lo) +
-      duration(lo) *
-        bound((line - pg.offsetTop - avail() * 0.42) / Math.max(d - avail() * 0.55, 1), 0, 0.999);
+    // Read layout before changing the chapter image or text. Manual scrolling
+    // already moves the story, so skip the separate scene entrance here.
+    const pg = pages[lo];
+    const fraction = (yStart - pg.offsetTop) / Math.max(pg.offsetHeight - room * 0.55, 1);
+    cursor = offset(lo) + duration(lo) * bound(fraction, 0, 0.999);
+    activate(lo, false);
     updateTime();
   } else if (which === "end") {
     cursor = 3600;
@@ -483,7 +482,7 @@ function sync() {
   later();
 }
 function schedule() {
-  if (!pending) {
+  if (!pending && !playing && !dialog.open && !dragSeek) {
     pending = true;
     requestAnimationFrame(sync);
   }
@@ -780,9 +779,10 @@ function speak(i, guided = false, elapsed = 0) {
     }
     const line = parts.shift().replace(/\bThanos\b/g, "Thannoss");
     const utter = new SpeechSynthesisUtterance(line);
-    utter.lang = "en-IN";
-    const voices = speechSynthesis.getVoices().filter((v) => v.localService && /^en[-_]/.test(v.lang));
-    let voice = voices.find((v) => v.lang === "en-IN") || voices[0];
+    // Use the same short /æ/ as in the recorded English narration.
+    utter.lang = "en-US";
+    const voices = speechSynthesis.getVoices().filter(v => v.localService && /^en[-_]/.test(v.lang));
+    const voice = voices.find(v => /^en[-_]US$/i.test(v.lang)) || voices[0];
     if (voice) {
       utter.voice = voice;
       utter.lang = voice.lang;
@@ -826,8 +826,100 @@ let galleryTop = 0,
   query = "",
   lastPanel,
   refocus;
-// Only the preview needs the YouTube API, to detect blocked or stalled playback.
-let film, disposePreview, youtubeReady;
+const specialLook = { id: "X1aFkAkFASk", start: 94, end: 103 };
+let film, disposePreview, youtubeReady, stopIntro;
+function loadYouTube() {
+  if (window.YT?.Player) return Promise.resolve();
+  if (!youtubeReady) {
+    youtubeReady = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      window.onYouTubeIframeAPIReady = resolve;
+      script.src = "https://www.youtube.com/iframe_api";
+      script.onerror = () => {
+        youtubeReady = null;
+        script.remove();
+        reject();
+      };
+      document.head.append(script);
+    });
+  }
+  return youtubeReady;
+}
+
+// Show the official embed once per tab, after the cover has painted. Keep the
+// poster and replay button available until YouTube confirms actual playback.
+function startIntro() {
+  const screen = $("#introScreen"), box = $("#introFilm");
+  const connection = navigator.connection;
+  if (viewMode !== "cover" || dialog.open || scrollY > 30 || quiet || document.hidden ||
+      !navigator.onLine || connection?.saveData || /2g/.test(connection?.effectiveType) ||
+      box.getBoundingClientRect().bottom > innerHeight) return;
+  try {
+    if (sessionStorage.getItem("rewind.intro")) return;
+    sessionStorage.setItem("rewind.intro", "1");
+  } catch { /* Private storage is optional. */ }
+
+  let player, closed = false;
+  const abort = new AbortController();
+  const { signal } = abort;
+  const skip = $("#skipIntro");
+  let timer = setTimeout(stop, 6500);
+  function stop() {
+    if (closed) return;
+    const focused = box.contains(document.activeElement);
+    closed = true;
+    clearTimeout(timer);
+    abort.abort();
+    box.setAttribute("inert", "");
+    player?.destroy();
+    screen.replaceChildren();
+    stopIntro = null;
+    if (focused) $(".preview").focus({ preventScroll: true });
+  }
+  stopIntro = stop;
+  skip.addEventListener("click", stop, { signal });
+  reduce.addEventListener?.("change", stop, { signal });
+  window.addEventListener("scroll", () => { if (scrollY > 30) stop(); }, { passive: true, signal });
+  window.addEventListener("pagehide", stop, { signal });
+  document.addEventListener("visibilitychange", stop, { signal });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") stop(); }, { signal });
+  loadYouTube().then(() => {
+    if (closed) return;
+    const target = document.createElement("div");
+    screen.append(target);
+    player = new YT.Player(target, {
+      host: "https://www.youtube-nocookie.com",
+      width: "100%", height: "100%",
+      videoId: specialLook.id,
+      playerVars: {
+        start: specialLook.start, end: specialLook.end, playsinline: 1,
+        rel: 0, origin: location.origin,
+      },
+      events: {
+        onReady({target}) {
+          if (closed) return;
+          target.mute();
+          target.playVideo();
+        },
+        onStateChange({data, target}) {
+          if (closed) return;
+          if (data === YT.PlayerState.ENDED) return stop();
+          if (data === YT.PlayerState.PLAYING) {
+            if (quiet || dialog.open || viewMode !== "cover") return stop();
+            clearTimeout(timer);
+            box.removeAttribute("inert");
+            const remaining = specialLook.end - Math.max(specialLook.start, target.getCurrentTime());
+            timer = setTimeout(stop, Math.max(0, remaining * 1000));
+          } else if (data === YT.PlayerState.PAUSED && !box.hasAttribute("inert")) {
+            clearTimeout(timer);
+          }
+        },
+        onAutoplayBlocked: stop,
+        onError: stop,
+      },
+    });
+  }).catch(stop);
+}
 function watchPreview(frame) {
   let player, closed = false;
   const status = $("#previewStatus");
@@ -849,19 +941,6 @@ function watchPreview(frame) {
     clearDeadline();
     player?.destroy();
   }
-  if (!youtubeReady) {
-    youtubeReady = new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      window.onYouTubeIframeAPIReady = resolve;
-      script.src = "https://www.youtube.com/iframe_api";
-      script.onerror = () => {
-        youtubeReady = null;
-        script.remove();
-        reject();
-      };
-      document.head.append(script);
-    });
-  }
   function checkState({target, data}) {
     if (closed) return;
     const state = data ?? target.getPlayerState();
@@ -874,7 +953,7 @@ function watchPreview(frame) {
       status.textContent = "";
     }
   }
-  youtubeReady.then(() => {
+  loadYouTube().then(() => {
     if (closed) return;
     player = new YT.Player(frame, {events: {
       onReady: checkState,
@@ -934,7 +1013,7 @@ function srcs(n) {
 }
 function openPanel(type, n, back = false) {
   if (!dialog.open) {
-    $("#home").classList.remove("opening");
+    stopIntro?.();
     pause();
     stopVoice();
     refocus = document.activeElement;
@@ -1053,7 +1132,7 @@ function openPanel(type, n, back = false) {
         .join("") +
       "</select></label>" +
       '<label class="option"><span><strong>Motion</strong><small>' +
-      (reduce.matches ? "Reduced by your device settings" : "Title reveal and scene transitions") +
+      (reduce.matches ? "Reduced by your device settings" : "Video intro, animated scenes and transitions") +
       '</small></span><input type="checkbox" data-pref="motion" ' +
       (!quiet ? "checked " : "") +
       (reduce.matches ? "disabled" : "") +
@@ -1141,16 +1220,16 @@ function openPanel(type, n, back = false) {
     dialog.classList.add("cinema");
   }
   if (type === "clip" || type === "preview") {
-    // Keep YouTube entirely off the initial render path.
+    // Replay remains available when the automatic intro was skipped or blocked.
     const preview = type === "preview";
     const v = preview
-      ? { id: "X1aFkAkFASk", title: "Doomsday · Special look", by: "Marvel Entertainment" }
+      ? { id: specialLook.id, title: "Doomsday · Special look", by: "Marvel Entertainment" }
       : clips[n];
     title = v.title;
     const params = new URLSearchParams({rel: "0"});
     if (preview) {
-      params.set("start", "94");
-      params.set("end", "103");
+      params.set("start", specialLook.start);
+      params.set("end", specialLook.end);
       params.set("playsinline", "1");
       params.set("autoplay", "1");
       params.set("enablejsapi", "1");
@@ -1167,7 +1246,7 @@ function openPanel(type, n, back = false) {
         ? '<p id="previewStatus" role="status">Loading the nine-second clip from Marvel Entertainment…</p>'
         : "") +
       '<div class="mini">' +
-      ext("https://www.youtube.com/watch?v=" + v.id + (preview ? "&t=94s" : ""),
+      ext("https://www.youtube.com/watch?v=" + v.id + (preview ? "&t=" + specialLook.start + "s" : ""),
         preview ? "Open on YouTube at 1:34 ↗" : "Watch on YouTube · " + v.by, preview ? "outline" : "link") +
       "</div>";
   }
@@ -1408,9 +1487,12 @@ window.addEventListener("hashchange", () => {
 });
 if (location.hash === "#glossary") openPanel("terms");
 else if (viewMode === "cover" && !quiet) {
-  const cover = $("#home");
-  cover.classList.add("opening");
-  window.setTimeout(() => cover.classList.remove("opening"), 1950);
+  const scheduleIntro = () => {
+    if (window.requestIdleCallback) requestIdleCallback(startIntro, { timeout: 1500 });
+    else setTimeout(startIntro, 250);
+  };
+  if (document.readyState === "complete") scheduleIntro();
+  else window.addEventListener("load", scheduleIntro, { once: true });
 }
 document.fonts?.ready.then(() => {
   railControls();

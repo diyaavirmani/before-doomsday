@@ -85,7 +85,19 @@ window.Cinema = (() => {
       previewTime=null,closed=false,ended=false,rate=1,from=options.t||0,failed=false;
     const counter=controls.querySelector("time");
     let nextFrame=0,lastUpdate=-1;
-    const frameMs=1000/30;
+    // With reduced motion, sample a settled illustration once per spoken beat.
+    // Time and captions still follow the audio, including after a seek.
+    const frameMs=options.quiet?100:1000/30;
+    let beatStarts, stillAt=-1;
+    function paint(t){
+      if(!options.quiet)return draw(t);
+      let i=0;
+      while(i+1<beatStarts.length&&beatStarts[i+1]<=t)i++;
+      if(i===stillAt&&currentCue)return currentCue;
+      stillAt=i;
+      const at=beatStarts[i], end=beatStarts[i+1]??ep.duration;
+      return draw(at+(end-at)*.45);
+    }
     // Keep the artwork in 1280x720 coordinates, but only rasterize the pixels
     // the player can display. The expanded player can grow back to full size.
     function fitStage(width){
@@ -95,7 +107,10 @@ window.Cinema = (() => {
       if(w===canvas.width)return;
       canvas.width=w;
       canvas.height=w*9/16;
-      if(draw)draw(previewTime??audio.currentTime);
+      if(draw){
+        stillAt=-1;
+        tick(true);
+      }
     }
     // Size the backing store before the first paint, including on phones.
     fitStage(frame.clientWidth);
@@ -133,7 +148,7 @@ window.Cinema = (() => {
         return;
       }
       lastPaint=t;
-      const cue=draw(t);
+      const cue=paint(t);
       if(cue!==currentCue){
         currentCue=cue;
         cc.textContent=cue.speech;
@@ -224,7 +239,8 @@ window.Cinema = (() => {
       sources.open=false;
       sources.querySelector("div").innerHTML=ep.scenes.map(s=>'<h4>'+s.film+'</h4><p>'+s.reason+'</p>').join("")+srcs(n);
       draw=makeChapter(canvas,n+1,ep);
-      lastPaint=activeScene=-1;
+      if(options.quiet)beatStarts=ep.scenes.flatMap(s=>s.beats.map(beat=>beat[0]));
+      lastPaint=activeScene=stillAt=-1;
       previewTime=at;
       tick(true);
       drawControls();

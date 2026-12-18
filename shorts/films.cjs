@@ -12,7 +12,7 @@ fs.mkdirSync(dir,{recursive:true});
   const browser=await chromium.launch({channel:"chrome",headless:true});
   try {
     const page=await browser.newPage();
-    const fonts=["anton.ttf","sans.woff2"].map(file=>fs.readFileSync("dist/media/"+file).toString("base64"));
+    const fonts=["anton.woff2","sans.woff2"].map(file=>fs.readFileSync("dist/media/"+file).toString("base64"));
     await page.addScriptTag({path:"dist/cinema/stage.js"});
     await page.evaluate(async({fonts,n,meta})=>{
       for(const [i,src] of fonts.entries()){

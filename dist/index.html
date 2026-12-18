@@ -10,7 +10,7 @@
       content="The Avengers’ story in ten interactive chapters. A spoiler-free introduction to Doomsday for anyone starting from zero."
     />
     <link rel="icon" href="mark.svg" />
-    <link rel="preload" href="media/anton.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="preload" href="media/anton.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="media/sans.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="style.css" />
     <script defer src="early.js"></script>
@@ -67,7 +67,6 @@
             <h1>
               <span class="sr">Before Doomsday</span>
               <img src="media/wordmark.svg" width="800" height="292" fetchpriority="high" alt="" />
-              <span class="glare" aria-hidden="true"></span>
             </h1>
             <div class="facts">
               <span><i data-icon="clock"></i>23 min</span><em></em><span>10 chapters</span><em></em
@@ -83,6 +82,10 @@
                 <i data-icon="grid"></i>Browse chapters
               </button>
             </div>
+          </div>
+          <div id="introFilm" inert>
+            <div id="introScreen"></div>
+            <button id="skipIntro">Skip intro <span aria-hidden="true">→</span></button>
           </div>
           <button class="preview" data-panel="preview" aria-label="Play the nine-second Doomsday preview from Marvel on YouTube">
             <i data-icon="play"></i><span>Special look<small>0:09</small></span>

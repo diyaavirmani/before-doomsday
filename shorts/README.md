@@ -32,12 +32,18 @@ Run the last two commands after an art edit. Bump the version in dist/sw.js afte
 
 ```sh
 SITE=http://127.0.0.1:8000 node shorts/playback.cjs
+SITE=http://127.0.0.1:8000 node shorts/intro.cjs
+SITE=http://127.0.0.1:8000 node shorts/glossary.cjs
 node shorts/films.cjs "$work" 5
 ```
 
 The export uses the same camera at 24 frames per second with burned-in English captions. Predictions, scene jumps and playback preferences remain interactive on the website.
 
 ## Playback performance
+
+On the first overview visit in a tab, the page tries to play a muted, skippable excerpt from the [official YouTube video](https://www.youtube.com/watch?v=X1aFkAkFASk&t=94s) from 1:34 to 1:43. The poster stays visible until playback starts. Reduced motion, Data Saver and offline visits skip autoplay. The intro test simulates player events, so check playback on YouTube separately.
+
+With reduced motion enabled, the chapter player draws one still per narrated beat.
 
 Use `node shorts/covers.cjs` to rebuild the small chapter previews after artwork changes. Leave the original reading stills in place. Rebuild `dist/cinema/stage.js` with `node shorts/episodes.cjs` after changing drawing code.
 

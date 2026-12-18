@@ -10,6 +10,8 @@ if(!site)throw Error("Set SITE to the origin serving dist/");
     const errors=[];
     page.on("pageerror",e=>{errors.push(e.message);console.error(e.message)});
     await page.addInitScript(()=>{
+      // Returning visitors must not load the intro player again.
+      sessionStorage.setItem("rewind.intro", "1");
       window.Audio=new Proxy(Audio,{construct(T,args){return window.track=new T(...args)}});
     });
     page.setDefaultTimeout(10000);
@@ -17,10 +19,10 @@ if(!site)throw Error("Set SITE to the origin serving dist/");
     await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
     assert.equal(await page.locator("#pages article").count(),0,"Defer the reader on the overview");
     assert(!await page.evaluate(async()=>!!await caches.match("media/tony5.webp")),"Don't prefetch the whole gallery");
-    await page.waitForFunction(()=>!document.querySelector("#home").classList.contains("opening"));
+    await page.waitForFunction(()=>document.readyState==="complete");
     assert.equal(await page.evaluate(()=>document.getAnimations().length),0,"Idle overview must stop animating");
     assert(!await page.evaluate(()=>performance.getEntriesByType("resource").some(r=>r.name.includes("youtube"))));
-    // The official preview loads only on demand. Simulate a blocked third-party player.
+    // Manual replay still works if the embedded player is blocked.
     await page.route("https://www.youtube-nocookie.com/embed/**",r=>r.fulfill({body:"",contentType:"text/html"}));
     await page.route("https://www.youtube.com/iframe_api",r=>r.fulfill({body:"",contentType:"application/javascript"}));
     await page.click(".preview");
@@ -97,6 +99,9 @@ if(!site)throw Error("Set SITE to the origin serving dist/");
     const frame=await page.locator(".stagepic").boundingBox();
     assert(Math.abs(frame.width/frame.height - 16/9)<.01);
     assert(frame.height < page.viewportSize().height * .65);
+    const top=await page.locator("#top").boundingBox();
+    const player=await page.locator("#player").boundingBox();
+    assert(Math.abs(frame.y+frame.height/2-(top.y+top.height+player.y)/2)<1, "Center the frame between bars");
     const disc=await page.locator(".playDisc").boundingBox();
     assert(Math.abs(frame.x+frame.width/2-disc.x-disc.width/2)<1);
     assert(Math.abs(frame.y+frame.height/2-disc.y-disc.height/2)<1);

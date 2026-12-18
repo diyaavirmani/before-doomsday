@@ -1,4 +1,4 @@
-const VERSION = "rewind-static-recaps-14";
+const VERSION = "rewind-static-recaps-15";
 const MEDIA = "rewind-scenes-v1";
 // Everything needed to read offline, plus one small cover per chapter.
 // Cache the full-resolution stills and audio only when viewers request them.
@@ -27,7 +27,7 @@ const ASSETS = [
   "./guide.js",
   "./mark.svg",
   "./episodes.js",
-  "./media/anton.ttf",
+  "./media/anton.woff2",
   "./media/doom5.webp",
   "./media/sans.woff2",
   "./media/starry.webp",
