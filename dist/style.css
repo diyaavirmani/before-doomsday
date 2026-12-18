@@ -562,25 +562,31 @@ footer {
   width: 1.05rem;
 }
 #story {
+  --gutter: clamp(2rem, 7svh, 7rem);
   display: grid;
-  grid-template-columns: 49% 51%;
+  grid-template-columns: 50% 50%;
   border-block: 1px solid var(--line);
-  background: #040712b3;
+  background: #040712a6;
 }
 .stage {
   position: sticky;
-  top: var(--nav);
-  height: calc(100svh - var(--nav) - 5.1rem);
   align-self: start;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr);
-  overflow: hidden;
-  background: #080b0a;
-  isolation: isolate;
+  top: calc(var(--nav) + var(--gutter));
+  margin: var(--gutter) 0 var(--gutter) var(--pad);
+  min-width: 0;
 }
 .stagepic {
   position: relative;
   isolation: isolate;
+  container-type: inline-size;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  max-width: max(15rem, calc((100svh - var(--nav) - 6rem - 2 * var(--gutter)) * 16 / 9));
+  margin: auto;
+  overflow: hidden;
+  border-radius: clamp(10px, 1.1vw, 20px);
+  box-shadow: 0 0 0 1px #ffffff26, 0 14px 40px #0004;
+  background: #090d18;
 }
 .stagepic img,
 .fade {
@@ -589,10 +595,11 @@ footer {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: 50% 22%;
   z-index: -1;
 }
 .fade {
-  background: linear-gradient(0deg, #080b0a, rgba(6, 10, 8, 0.48) 31%, transparent 72%);
+  background: linear-gradient(0deg, #020510ee, #03050d5c 26%, transparent 55%);
 }
 #shortPlay {
   position: absolute;
@@ -606,16 +613,15 @@ footer {
   touch-action: pan-y pinch-zoom;
 }
 .playDisc {
-  width: clamp(4.25rem, 5.7vw, 6rem);
+  width: clamp(2.75rem, 11cqw, 5rem);
   aspect-ratio: 1;
   display: grid;
   place-items: center;
   color: #fff;
   background: #090d0d80;
-  backdrop-filter: blur(7px);
+  box-shadow: 0 4px 18px #0005;
   border: 2px solid #fff;
   border-radius: 50%;
-  box-shadow: 0 6px 30px #0006;
   transition: transform .24s, background .24s, color .24s;
 }
 .playDisc svg { width: 44%; height: 44%; margin-left: 5%; }
@@ -625,20 +631,14 @@ footer {
   #shortPlay:hover .playDisc { color: #080b0a; background: #fff; transform: scale(1.09); }
 }
 #shortPlay:active .playDisc { transform: scale(.94); }
-@media (max-width: 700px), (max-height: 550px) {
-  .playDisc { width: 3.25rem; }
-}
-@media (max-width: 700px) and (max-height: 730px) {
-  .stagecopy .kicker { display: none; }
-}
 body:has(dialog.cinema[open]) #player { visibility: hidden; }
 dialog.cinema::backdrop { background: #020403f2; backdrop-filter: none; }
 dialog:has(video) .notice { padding: 1rem 1.3rem 0; }
 .stagecopy {
   position: absolute;
   bottom: 7%;
-  left: var(--pad);
-  right: 2%;
+  left: 5%;
+  right: 5%;
 }
 .stagecopy h2,
 #outro h2 {
@@ -650,6 +650,18 @@ dialog:has(video) .notice { padding: 1rem 1.3rem 0; }
   text-transform: uppercase;
   margin-top: 0.65rem;
   text-wrap: balance;
+}
+.stagecopy h2 {
+  font-size: min(6.4cqw, 4.5rem);
+  margin-top: 1.25cqw;
+}
+.stagecopy .kicker {
+  font-size: clamp(.6rem, 1.95cqw, .9rem);
+  line-height: 1.1;
+}
+@container (max-width: 330px) {
+  .stagecopy .kicker { display: none; }
+  .stagecopy h2 { font-size: 7cqw; }
 }
 .slider {
   display: flex;
@@ -699,15 +711,16 @@ dialog:has(video) .notice { padding: 1rem 1.3rem 0; }
   border-radius: 50%;
 }
 #pages {
-  padding: 0 var(--pad) 0 5vw;
+  padding: 0 var(--pad) 0 4vw;
   min-width: 0;
 }
+#pages:empty { min-height: 100svh; }
 .scene {
   min-height: calc(100svh - var(--nav) - 3rem);
-  padding: clamp(4rem, 11vh, 11rem) 0;
+  padding: var(--gutter) 0;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   border-bottom: 1px solid var(--line);
   scroll-margin-top: 0;
 }
@@ -1205,12 +1218,6 @@ details[open] summary,
   .card {
     flex-basis: 21.3vw;
   }
-  #pages {
-    padding-left: 4vw;
-  }
-  .stagecopy h2 {
-    font-size: 3rem;
-  }
 }
 @media (max-width: 860px) {
   nav {
@@ -1247,15 +1254,8 @@ details[open] summary,
     padding: 0.8rem 1.1rem;
     font-size: 0.95rem;
   }
-  .stagecopy h2 {
-    font-size: 2.3rem;
-  }
   #player {
     gap: 0.8rem;
-  }
-  .stage .kicker {
-    font-size: 0.75rem;
-    letter-spacing: 0.12em;
   }
   #story {
     grid-template-columns: 44% 56%;
@@ -1265,7 +1265,6 @@ details[open] summary,
   :root {
     --pad: 5.2vw;
     --nav: 4.1rem;
-    --stage: clamp(10rem, 30svh, 17rem);
   }
   .wordmark {
     font-size: 1.12rem;
@@ -1393,37 +1392,22 @@ details[open] summary,
     display: block;
   }
   .stage {
-    display: block;
+    margin: 0;
     top: var(--nav);
-    height: var(--stage);
     z-index: 2;
-    border-bottom: 1px solid var(--line);
+    padding: .7rem var(--pad);
+    background: #060916;
   }
   .stagepic {
-    position: absolute;
-    inset: 0;
-  }
-  .fade {
-    background:
-      linear-gradient(0deg, #080b0a, transparent 78%), linear-gradient(90deg, #080b0adc, transparent);
-  }
-  .stagecopy h2 {
-    font-size: clamp(1.7rem, 6.8vw, 2.3rem);
-    margin-top: 0.4rem;
-  }
-  .stagecopy {
-    bottom: 5%;
-  }
-  .stage .kicker {
-    font-size: 0.72rem;
+    max-width: min(100%, 56svh);
   }
   #pages {
     padding: 0 6vw;
   }
   .scene {
     min-height: 65svh;
-    padding: 2.25rem 0 3rem;
-    scroll-margin-top: var(--stage);
+    padding: 1.6rem 0 3rem;
+    scroll-margin-top: min(50vw, 31.5svh);
   }
   .scene h3 {
     font-size: calc(1.9rem * var(--scale));
@@ -1535,16 +1519,6 @@ details[open] summary,
 @media (max-height: 550px) and (orientation: landscape) {
   :root {
     --nav: 3.4rem;
-    --stage: 5rem;
-  }
-  .stagecopy h2 {
-    font-size: 1.6rem;
-  }
-  .stagecopy .kicker {
-    display: none;
-  }
-  .stagepic img {
-    object-position: 50% 30%;
   }
   #player {
     min-height: 3.7rem;
@@ -1552,12 +1526,6 @@ details[open] summary,
   }
   .scene {
     padding-block: 2rem;
-  }
-}
-@media (max-height: 550px) and (max-width: 700px) and (orientation: landscape) {
-  .stagecopy { right: 55%; }
-  .stagecopy h2 {
-    font-size: 1.25rem;
   }
 }
 :root[data-motion="off"] * {
@@ -1653,11 +1621,6 @@ details[open] summary,
   nav button,
   nav a {
     font-size: 0.9rem;
-  }
-}
-@media (min-width: 700px) {
-  .stagepic img {
-    object-position: 50% 40%;
   }
 }
 #inside .person {

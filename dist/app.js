@@ -103,11 +103,11 @@ function hint(text) {
 function tap(ms = 9) {
   if (prefs.vibrate && navigator.vibrate) navigator.vibrate(ms);
 }
-let entrance;
+let entrance = [];
 function applyPrefs() {
   quiet = reduce.matches || !prefs.motion;
   document.documentElement.dataset.motion = quiet ? "off" : "on";
-  if (quiet) entrance?.progress(1);
+  if (quiet) entrance.forEach(effect => effect.cancel());
   document.documentElement.style.setProperty("--scale", prefs.scale);
   $(".pace").textContent = prefs.speed + "×";
   $(".pace").setAttribute("aria-label", "Playback speed " + prefs.speed + " times, change speed");
@@ -118,7 +118,7 @@ const jumpButton = (i, label, cls = "link") =>
   '<button class="' + cls + '" data-jump="' + i + '">' + label + "</button>";
 const clipButton = (n) =>
   '<button class="outline" data-clip="' + n + '">' + icon("play") + "Official trailer</button>";
-function render() {
+function renderCards() {
   rail.innerHTML = guide
     .map(
       (ch, n) =>
@@ -137,6 +137,13 @@ function render() {
         '</strong><span class="viewed"></span></button>',
     )
     .join("");
+}
+renderCards();
+const cards = $$(".card");
+let pages = [], paragraphs = [];
+// The overview and standalone film player don't need the 50 reading sections.
+function ensureReader() {
+  if (pages.length) return;
   $("#pages").innerHTML = stages
     .map(({ n, k, title, body }, i) => {
       let ch = guide[n],
@@ -204,28 +211,46 @@ function render() {
       return html + "</article>";
     })
     .join("");
-}
-render();
-const pages = $$(".scene"),
-  cards = $$(".card");
-const paragraphs = pages.map(page => {
-  let total = 0;
-  const parts = Array.from(page.querySelectorAll("p:not(.response)"), el => {
-    total += el.textContent.length;
-    return { el, end: total };
+  pages = $$(".scene");
+  paragraphs = pages.map(page => {
+    let total = 0;
+    const parts = Array.from(page.querySelectorAll("p:not(.response)"), el => {
+      total += el.textContent.length;
+      return { el, end: total };
+    });
+    return { parts, total };
   });
-  return { parts, total };
-});
-// The first image isn't visible on entry. Fetch it just before the reader
-// scrolls into view. Deep links set their own still during restore().
+  guide.forEach((_, n) => result(n));
+}
+const still = $("#still");
+function showStill(n, s) {
+  const ch = guide[n], src = asset(ch.imgs[s]);
+  if (still.getAttribute("src") === src) return;
+  // A new scene may be opened offline before its full-size art was cached.
+  still.onerror = () => {
+    still.onerror = null;
+    still.src = thumbnail(ch.cover);
+    still.alt = "Cover for " + ch.title;
+  };
+  still.src = src;
+  still.alt = "Still for " + ch.scenes[s].title;
+}
+function prepareReader() {
+  ensureReader();
+  if (!still.hasAttribute("src")) showStill(0, 0);
+}
 if ("IntersectionObserver" in window) {
-  const firstImage = new IntersectionObserver(entries => {
+  const firstView = new IntersectionObserver(entries => {
     if (!entries[0].isIntersecting) return;
-    if (!$("#still").hasAttribute("src")) $("#still").src = asset(guide[0].imgs[0]);
-    firstImage.disconnect();
-  }, { rootMargin: "320px" });
-  firstImage.observe(story);
-} else $("#still").src = asset(guide[0].imgs[0]);
+    firstView.disconnect();
+    prepareReader();
+  });
+  firstView.observe(story);
+} else prepareReader();
+function markCard(i) {
+  const count = [0, 1, 2, 3, 4].filter(j => seen[i * 5 + j]).length;
+  cards[i].lastElementChild.style.width = 20 * count + "%";
+}
 function result(n) {
   let sel = answered[n],
     ch = guide[n];
@@ -242,11 +267,6 @@ function result(n) {
     (sel === ch.correct ? "Exactly. " : "The answer is " + ch.choices[ch.correct] + ". ") + ch.answer;
 }
 function progress() {
-  cards.forEach(
-    (el, i) =>
-      (el.lastElementChild.style.width =
-        20 * [0, 1, 2, 3, 4].filter((j) => seen[i * 5 + j]).length + "%"),
-  );
   let total = Object.keys(answered).length,
     right = guide.filter((ch, n) => answered[n] === ch.correct).length;
   $("#score").textContent = total
@@ -254,7 +274,7 @@ function progress() {
     : "Keep the ten key takeaways handy for the ride to the cinema.";
   $("#start span").textContent = Cinema.read() ? "Resume recap" : "Watch recap";
 }
-guide.forEach((_, n) => result(n));
+cards.forEach((_, n) => markCard(n));
 progress();
 function railControls() {
   const w = cards[1].offsetLeft - cards[0].offsetLeft,
@@ -353,13 +373,13 @@ function avail() {
 }
 // Animate the reading column once per scene. Never move or resize the film still.
 function revealScene(i) {
-  entrance?.progress(1).kill();
-  if (quiet || dragSeek || !window.gsap) return;
+  entrance.forEach(effect => effect.cancel());
+  if (quiet || dragSeek || !Element.prototype.animate) return;
   const parts = pages[i].querySelectorAll(".cap, h3, p:not(.response), .choices");
-  entrance = gsap.fromTo(parts, { y: 14, opacity: 0.62 }, {
-    y: 0, opacity: 1, duration: 0.43, stagger: 0.055, ease: "power2.out",
-    clearProps: "transform,opacity"
-  });
+  entrance = Array.from(parts, (el, index) => el.animate(
+    [{ opacity: .62, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }],
+    { duration: 260, delay: index * 30, fill: "backwards", easing: "ease-out" },
+  ));
 }
 function activate(i) {
   if (current === i) return;
@@ -374,33 +394,28 @@ function activate(i) {
   bar.style.setProperty("--accent", ch.color);
   $("#chno").textContent = "Chapter " + num(n + 1) + " / 10";
   $("#chtitle").textContent = ch.title;
-  const src = asset(ch.imgs[s]);
-  if ($("#still").getAttribute("src") !== src) $("#still").src = src;
-  $("#still").alt = "Still for " + ch.scenes[s].title;
+  showStill(n, s);
   $("#nowlabel").textContent = num(n + 1) + " · " + ch.title;
   $("#nowtitle").textContent = stages[i].title;
   shortPlay.setAttribute("aria-label", "Play animated chapter for " + ch.title + " with English narration and captions");
   revealScene(i);
-  let next = stages[i + 1];
-  if (next && next.k < 4) {
-    let img = new Image();
-    img.fetchPriority = "low";
-    img.src = asset(guide[next.n].imgs[next.k]);
+  if (!seen[i]) {
+    seen[i] = true;
+    markCard(n);
   }
-  seen[i] = true;
-  progress();
 }
 function updateTime() {
   const t = Math.floor(cursor);
-  if (!dragSeek) seek.value = t;
-  seek.style.setProperty("--pos", cursor / 36 + "%");
   const label = timecode(t) + " / 60:00";
+  if (!dragSeek && +seek.value !== t) seek.value = t;
   if ($("#time").textContent !== label) {
+    seek.style.setProperty("--pos", t / 36 + "%");
     seek.setAttribute("aria-valuetext", timecode(t) + " of 60:00");
     $("#time").textContent = label;
   }
 }
 function setView(which) {
+  if (which !== "cover") ensureReader();
   viewMode = which;
   isStory = which === "story";
   bar.hidden = !isStory;
@@ -417,6 +432,7 @@ function sync() {
     return;
   }
   let y = scrollY + $("#top").offsetHeight;
+  if (y + innerHeight * .2 >= story.offsetTop) ensureReader();
   let which =
     y + innerHeight * 0.2 < story.offsetTop
       ? "cover"
@@ -509,7 +525,7 @@ function pause() {
   document.body.classList.remove("playing");
   $("#play").setAttribute("aria-label", "Play guided reading");
   $("#play").innerHTML = icon("play");
-  cancelAnimationFrame(anim);
+  clearTimeout(anim);
   save();
 }
 function interrupt() {
@@ -528,6 +544,7 @@ function go(i, auto = false, at = offset(i), instant = false) {
     return;
   }
   i = bound(i, 0, 49);
+  const entering = !isStory;
   setView("story");
   cursor = bound(at, offset(i), offset(i) + duration(i) - 0.001);
   activate(i);
@@ -536,7 +553,7 @@ function go(i, auto = false, at = offset(i), instant = false) {
   let h = pages[i].offsetHeight;
   animateScroll(
     pages[i].offsetTop - inset() + Math.max(0, h - avail()) * ((cursor - offset(i)) / duration(i)),
-    instant || auto,
+    entering || instant || auto,
   );
   later();
   if (auto) play();
@@ -562,13 +579,11 @@ function home() {
 }
 let anim = 0,
   focusP = null,
-  tock = 0,
-  moving = 0,
   voicedStep = -1;
 function play() {
   stopVoice();
   cancelAnimationFrame(scrollTask);
-  cancelAnimationFrame(anim);
+  clearTimeout(anim);
   if (!isStory || cursor >= 3600) {
     go(indexAt(cursor >= 3600 ? 0 : cursor), true, cursor >= 3600 ? 0 : cursor, true);
     return;
@@ -585,6 +600,7 @@ function play() {
 }
 function tick(now) {
   if (!playing) return;
+  const previous = cursor;
   cursor += bound((now - lastTick) / 1000, 0, 1) * prefs.speed;
   lastTick = now;
   if (cursor >= 3600) {
@@ -612,21 +628,19 @@ function tick(now) {
     lit?.classList.add("lit");
     focusP = lit;
   }
-  if (changed || now - tock > 36 || !tock) {
-    const a = avail(),
-      top = pg.offsetTop - inset(),
-      range = Math.max(0, pg.offsetHeight - a);
-    let y = top + range * bound((fraction - 0.08) / 0.79, 0, 1);
-    if (quiet && lit) y = top + bound(lit.offsetTop - pg.offsetTop - a * 0.22, 0, range);
-    if (quiet && !lit) y = top + (fraction < 0.5 ? 0 : range);
-    if (changed || quiet) moving = y;
-    else moving = scrollY + (y - scrollY) * Math.min(1, (now - tock) * 0.009);
-    window.scrollTo(0, Math.round(moving));
-    tock = now;
-    updateTime();
-  }
-  if (Math.floor(cursor / 5) !== Math.floor((cursor - 0.04) / 5)) later();
-  anim = requestAnimationFrame(tick);
+  // Guided reading spans an hour. Only move when a new pixel is due.
+  const a = avail(), top = pg.offsetTop - inset(), range = Math.max(0, pg.offsetHeight - a);
+  let y = top + range * bound((fraction - .08) / .79, 0, 1);
+  if (quiet && lit) y = top + bound(lit.offsetTop - pg.offsetTop - a * .22, 0, range);
+  if (quiet && !lit) y = top + (fraction < .5 ? 0 : range);
+  const target = Math.round(y);
+  if (Math.abs(scrollY - target) >= .5) window.scrollTo(0, target);
+  updateTime();
+  if (Math.floor(cursor / 5) !== Math.floor(previous / 5)) later();
+  // Scroll through the middle 79% of a scene, with a pause at either end.
+  const msPerPixel = duration(i) * .79 * 1000 / (Math.max(range, 1) * prefs.speed);
+  const interval = quiet || !range ? 200 : bound(msPerPixel, 32, 160);
+  anim = setTimeout(() => tick(performance.now()), interval);
 }
 for (let type of ["touchstart", "wheel", "pointerdown"])
   window.addEventListener(
@@ -794,6 +808,10 @@ const names = {
   sources: "Sources & artwork",
   menu: "Explore",
 };
+// Keep the character text available when a portrait hasn't been viewed online.
+inside.addEventListener("error", event => {
+  if (event.target.matches?.(".portrait, [data-person] img")) event.target.hidden = true;
+}, true);
 let filter = "",
   query = "",
   lastPanel,
@@ -1160,6 +1178,7 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (d.jump !== undefined) {
+    e.preventDefault();
     go(+d.jump);
     return;
   }
@@ -1285,6 +1304,7 @@ function restore() {
   const hash = location.hash.match(/^#scene-(\d+)$/);
   if (hash && +hash[1] < 50) go(+hash[1], false, offset(+hash[1]), true);
   else if (saved.view === "story" && cursor < 3600 && location.hash !== "#home") {
+    ensureReader();
     let t = cursor,
       i = indexAt(t),
       pg = pages[i];
@@ -1308,7 +1328,7 @@ document.fonts?.ready.then(() => {
 let cached = false;
 function reportNet() {
   $("#net").textContent = cached
-    ? "Guide saved offline · play chapters online once to save them"
+    ? "Offline guide ready · Open scenes and play chapters online to save their media."
     : navigator.onLine
       ? "Trailers need internet"
       : "Offline · trailers unavailable";
@@ -1319,7 +1339,7 @@ window.addEventListener("online", reportNet);
 if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) {
   // Don't compete with the first visible chapter while filling the offline cache.
   const cacheGuide = () => navigator.serviceWorker
-    .register("./sw.js")
+    .register("./sw.js", {updateViaCache: "none"})
     .then(() => navigator.serviceWorker.ready)
     .then((reg) => {
       reg.active?.postMessage("status");

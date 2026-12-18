@@ -15,6 +15,8 @@ if(!site)throw Error("Set SITE to the origin serving dist/");
     page.setDefaultTimeout(10000);
     await page.goto(site);
     await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+    assert.equal(await page.locator("#pages article").count(),0,"Defer the reader on the overview");
+    assert(!await page.evaluate(async()=>!!await caches.match("media/tony5.webp")),"Don't prefetch the whole gallery");
     await page.click("#start");
     await page.waitForFunction(()=>window.track?.currentTime>.35);
     let count=0;
@@ -57,6 +59,14 @@ if(!site)throw Error("Set SITE to the origin serving dist/");
       await page.keyboard.press("Escape");
     }
     await page.click(".card");
+    await page.waitForFunction(()=>document.querySelector("#still").naturalWidth>0);
+    assert.equal(await page.locator(".stage canvas, .stage input, #map").count(),0);
+    const frame=await page.locator(".stagepic").boundingBox();
+    assert(Math.abs(frame.width/frame.height - 16/9)<.01);
+    assert(frame.height < page.viewportSize().height * .65);
+    const disc=await page.locator(".playDisc").boundingBox();
+    assert(Math.abs(frame.x+frame.width/2-disc.x-disc.width/2)<1);
+    assert(Math.abs(frame.y+frame.height/2-disc.y-disc.height/2)<1);
     await page.click("#shortPlay");
     await page.waitForFunction(()=>!track.paused&&track.currentTime>.12);
     assert.equal(await page.locator('input[type="range"]:visible').count(),1);
@@ -67,10 +77,21 @@ if(!site)throw Error("Set SITE to the origin serving dist/");
     });
     assert.deepEqual(report,[206,31,"audio/mp4"]);
     await page.waitForFunction(async()=>!!await caches.match("media/episode-01.m4a"));
+    await page.waitForFunction(async()=>!!await caches.match("media/tony5.webp"));
+    // The characters menu may have loaded this still. Simulate an unseen one.
+    await page.evaluate(async()=>{
+      for(const key of await caches.keys()) await (await caches.open(key)).delete("media/steve1.webp");
+    });
     await page.context().setOffline(true);
     await page.reload();
     await page.click("#shortPlay");
     await page.waitForFunction(()=>track.readyState>=2&&track.currentTime>.3);
+    await page.keyboard.press("Escape");
+    await page.click("#player [data-action=forward]");
+    await page.waitForFunction(()=>{
+      const img=document.querySelector("#still");
+      return img.complete&&img.naturalWidth>0&&img.src.endsWith("media/covers/iron5.webp");
+    });
     assert.equal(errors.length,0);
     console.log("Resume, menus, transport, single timeline, byte ranges and offline chapter replay passed.");
   }finally{await browser.close()}

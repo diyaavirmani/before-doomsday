@@ -115,9 +115,10 @@ window.Cinema = (() => {
       [...step.children].forEach((b,j)=>b.setAttribute("aria-current",String(j===i)));
       info.querySelector("strong").textContent=scene.film;
 
-      if(!options.quiet&&window.gsap){
-        animation?.kill();
-        animation=gsap.fromTo(info,{opacity:.45,y:5},{opacity:1,y:0,duration:.22,ease:"power2.out"});
+      if(!options.quiet&&info.animate){
+        animation?.cancel();
+        animation=info.animate([{opacity:.45,transform:"translateY(5px)"},{opacity:1,transform:"none"}],
+          {duration:220,easing:"ease-out"});
       }
     };
     function tick(force=false){
@@ -308,7 +309,7 @@ window.Cinema = (() => {
     start(options.n,from);
     return {destroy(){
       mark();closed=true;resize?.disconnect();abort.abort();cancelAnimationFrame(raf);
-      animation?.kill();audio.pause();audio.removeAttribute("src");audio.load();dlg.classList.remove("wide")
+      animation?.cancel();audio.pause();audio.removeAttribute("src");audio.load();dlg.classList.remove("wide")
     }};
   }
   return {mount,read,stamp,total};
